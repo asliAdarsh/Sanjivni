@@ -134,7 +134,10 @@
     "route_failed": "Route unavailable.",
     "camp_needs": "Live camp needs",
     "no_camp_needs": "No camp board reported yet.",
-    "route_live": "Live OSRM"
+    "route_live": "Live OSRM",
+    "services": "Services",
+    "clear_route": "Clear route",
+    "no_phone": "No phone number is listed for this place."
   },
   "survival": {
     "title": "Survival",
@@ -288,7 +291,9 @@
     "skill_any": "Any skill",
     "assigned_shift": "Volunteer checked in.",
     "route_result": "Route",
-    "supply_risk": "Supply risk ranking"
+    "supply_risk": "Supply risk ranking",
+    "details": "Camp details",
+    "save_details": "Save details"
   },
   "pillar": {
     "food": "Food",
@@ -365,7 +370,14 @@
     "phone_hint": "Visible to rescue teams during an SOS.",
     "account": "Account",
     "location": "Location",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "scan_volunteer": "Scan volunteer QR",
+    "scan_volunteer_hint": "Scan an opted-in volunteer badge to verify identity, skills and availability.",
+    "scan_again": "Scan another badge",
+    "verified_volunteer": "Opted in",
+    "volunteer_verified": "Volunteer verified",
+    "not_available": "Not available",
+    "check_in": "Verify and check in"
   },
   "skills": {
     "first_aid": "First aid",
@@ -383,7 +395,11 @@
     "pharmacy": "Pharmacy",
     "health_post": "Health post",
     "assembly_point": "Assembly point",
-    "shelter": "Shelter"
+    "shelter": "Shelter",
+    "police_station": "Police station",
+    "bus_station": "Bus station",
+    "train_station": "Train station",
+    "fire_station": "Fire station"
   },
   "campKinds": {
     "relief": "Relief camp",

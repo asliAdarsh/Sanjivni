@@ -132,7 +132,9 @@ export function openEmergencyDialer(): void {
   void Linking.openURL("tel:112");
 }
 
-export function openDirectCall(phone: string | null | undefined): void {
-  if (!phone) return;
-  void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`);
+export function openDirectCall(phone: string | null | undefined): boolean {
+  const cleaned = phone?.replace(/[^\d+]/g, "") ?? "";
+  if (!cleaned) return false;
+  void Linking.openURL(`tel:${cleaned}`).catch(() => undefined);
+  return true;
 }

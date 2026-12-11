@@ -6,6 +6,8 @@ import { startDeadmanBackground, stopDeadmanBackground, type ShelterGeofence } f
 import { getCachedCamps, getCachedFacilities } from "../lib/database";
 import { haversineM } from "../lib/geo";
 import type { DeadmanTimer, LatLng, SupplySnapshot } from "../types";
+import { requireSupabase } from "../lib/supabase";
+import { useAuthStore } from "./useAuthStore";
 import { currentEffectiveLocation, useLocationStore } from "./useLocationStore";
 import { useSurvivalStore } from "./useSurvivalStore";
 
@@ -122,14 +124,38 @@ export const useDeadmanStore = create<DeadmanState>((set, get) => ({
 
   disarm: async () => {
     set({ busy: true, error: null });
+    let failure: string | null = null;
     try {
       await disarmDeadman();
-      await stopDeadmanBackground();
-      const timer = get().timer;
-      set({ timer: timer ? { ...timer, armed: false, stage: 0 } : null, busy: false });
     } catch (error) {
-      set({ busy: false, error: error instanceof Error ? error.message : "errors.generic" });
+      failure = error instanceof Error ? error.message : "errors.generic";
+      const profileId = useAuthStore.getState().profile?.id;
+      if (profileId) {
+        try {
+          const client = requireSupabase();
+          const { error: updateError } = await client
+            .from("deadman_timers")
+            .update({ armed: false, stage: 0, fired_beacon_id: null })
+            .eq("profile_id", profileId);
+          if (updateError) failure = updateError.message;
+        } catch (fallbackError) {
+          failure = fallbackError instanceof Error ? fallbackError.message : failure;
+        }
+      }
     }
+
+    try {
+      await stopDeadmanBackground();
+    } catch {
+      // Expo Go or missing permissions: local state still disarms the UI.
+    }
+
+    const timer = get().timer;
+    set({
+      timer: timer ? { ...timer, armed: false, stage: 0 } : null,
+      busy: false,
+      error: failure,
+    });
   },
 
   pause: async (reason) => {

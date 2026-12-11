@@ -12,6 +12,13 @@ export interface StockDraft {
   required_volunteers: number;
 }
 
+export interface CampDetailsPatch {
+  name: string;
+  capacity: number | null;
+  contact_phone: string | null;
+  notes: string | null;
+}
+
 export interface CreateCampInput {
   name: string;
   kind: CampKind;
@@ -43,6 +50,7 @@ interface CampState {
   loadBoard: (campId: string) => Promise<void>;
   saveStock: (campId: string, drafts: StockDraft[], shelteredCount: number) => Promise<boolean>;
   createCamp: (input: CreateCampInput, profileId: string) => Promise<string | null>;
+  updateCampDetails: (campId: string, patch: CampDetailsPatch) => Promise<boolean>;
   setFacilityCampMode: (facilityId: string, enabled: boolean) => Promise<boolean>;
 }
 
@@ -204,6 +212,23 @@ export const useCampStore = create<CampState>((set, get) => ({
     } catch (error) {
       set({ saving: false, error: error instanceof Error ? error.message : "errors.generic" });
       return null;
+    }
+  },
+
+  updateCampDetails: async (campId, patch) => {
+    set({ saving: true, error: null });
+    try {
+      const client = requireSupabase();
+      const { error } = await client.from("camps").update(patch).eq("id", campId);
+      if (error) throw error;
+      set({
+        saving: false,
+        camps: get().camps.map((camp) => (camp.id === campId ? { ...camp, ...patch } : camp)),
+      });
+      return true;
+    } catch (error) {
+      set({ saving: false, error: error instanceof Error ? error.message : "errors.generic" });
+      return false;
     }
   },
 

@@ -1,8 +1,14 @@
 import { create } from "zustand";
 
 import { adminUnitsFromContext } from "../lib/deadman";
-import { getAdminUnits } from "../lib/database";
-import { fetchAdminUnitsFromServer, loadCachedRegion, searchFacilities, syncRegionAt } from "../lib/region";
+import { cacheCamps, getAdminUnits } from "../lib/database";
+import {
+  fetchAdminUnitsFromServer,
+  fetchNearbyCamps,
+  loadCachedRegion,
+  searchFacilities,
+  syncRegionAt,
+} from "../lib/region";
 import type { AdminUnit, Camp, Facility, RegionMeta, RegionSyncResponse } from "../types";
 
 export interface AdminFilter {
@@ -24,6 +30,7 @@ interface ExploreState {
   error: string | null;
   hydrate: () => void;
   sync: (lat: number, lng: number, force: boolean) => Promise<RegionSyncResponse | null>;
+  syncCamps: (lat: number, lng: number) => Promise<void>;
   setFilter: (patch: Partial<AdminFilter>) => void;
   setQuery: (query: string) => Promise<void>;
   clearError: () => void;
@@ -67,6 +74,7 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
       const merged = new Map(allUnits.map((unit) => [unit.pcode, unit]));
       for (const unit of hierarchy) merged.set(unit.pcode, unit);
       set({ adminUnits: [...merged.values()].sort((a, b) => a.level - b.level) });
+      await get().syncCamps(lat, lng);
       return result;
     } catch (error) {
       set({
@@ -74,6 +82,16 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         error: error instanceof Error ? error.message : "errors.sync_failed",
       });
       return null;
+    }
+  },
+
+  syncCamps: async (lat, lng) => {
+    try {
+      const camps = await fetchNearbyCamps(lat, lng);
+      if (camps.length > 0) cacheCamps(camps);
+      set({ camps });
+    } catch {
+      // Keep the cached camp list when the RPC is unavailable.
     }
   },
 

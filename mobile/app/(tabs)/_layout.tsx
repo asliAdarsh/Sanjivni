@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { GlobalSOSAlert } from "../../src/components/GlobalSOSAlert";
 import { HeaderToggles } from "../../src/components/HeaderToggles";
+import { SanjivniLogo } from "../../src/components/SanjivniLogo";
 import { useDeadmanWatcher } from "../../src/hooks/useDeadmanWatcher";
 import { useAutoRegionSync, useNetworkFlush } from "../../src/hooks/useAutoSync";
 import { useRealtimeSOS } from "../../src/hooks/useRealtimeSOS";
@@ -38,6 +39,8 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerRight: () => <HeaderToggles />,
+          headerTitle: () => <SanjivniLogo />,
+          headerTitleAlign: "center",
           headerStyle: { backgroundColor: dark ? "#09090B" : "#FFFFFF" },
           headerTitleStyle: { fontWeight: "600", fontSize: 16 },
           headerShadowVisible: false,

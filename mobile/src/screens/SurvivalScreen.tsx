@@ -17,6 +17,7 @@ import { SOSButton } from "../components/SOSButton";
 import { TextField } from "../components/TextField";
 import { ToggleRow } from "../components/ToggleRow";
 import { formatDuration } from "../lib/geo";
+import { translateError } from "../lib/i18nError";
 import { openEmergencyDialer, fetchMyActiveSos, cancelMySos, submitSos } from "../lib/sos";
 import { useDeadmanStore } from "../store/useDeadmanStore";
 import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
@@ -37,6 +38,7 @@ export default function SurvivalScreen() {
   const online = useNetworkStore((state) => state.online);
   const timer = useDeadmanStore((state) => state.timer);
   const busy = useDeadmanStore((state) => state.busy);
+  const deadmanError = useDeadmanStore((state) => state.error);
   const arm = useDeadmanStore((state) => state.arm);
   const checkIn = useDeadmanStore((state) => state.checkIn);
   const disarm = useDeadmanStore((state) => state.disarm);
@@ -297,18 +299,47 @@ export default function SurvivalScreen() {
           <View className="gap-2">
             <Button
               title={t("deadman.check_in")}
-              onPress={() => void checkIn("manual").then((ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")))}
+              onPress={() =>
+                void checkIn("manual").then(
+                  (ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")),
+                )
+              }
               loading={busy}
             />
-            <Button variant="ghost" title={t("deadman.disarm")} onPress={() => void disarm()} />
+            <Button
+              variant="ghost"
+              title={t("deadman.disarm")}
+              onPress={() =>
+                void disarm().then(() => {
+                  if (useDeadmanStore.getState().error) {
+                    Alert.alert(t("deadman.disarm"), t("errors.generic"));
+                  }
+                })
+              }
+              loading={busy}
+            />
           </View>
         ) : (
           <Button
             title={t("deadman.arm")}
-            onPress={() => void arm(intervalMinutes, 15).then((ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")))}
+            onPress={() =>
+              void arm(intervalMinutes, 15).then((ok) => {
+                Alert.alert(
+                  t("deadman.title"),
+                  ok ? t("deadman.checkin_success") : t("errors.generic"),
+                );
+              })
+            }
             loading={busy}
           />
         )}
+        {deadmanError ? (
+          <Badge
+            tone="critical"
+            label={translateError(t, deadmanError) ?? t("errors.generic")}
+            className="self-start"
+          />
+        ) : null}
 
         <View className="gap-1 rounded-xl bg-ash p-3 dark:bg-obsidian">
           <AppText variant="label">{t("deadman.escalation")}</AppText>

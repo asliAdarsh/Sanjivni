@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Modal, Pressable, ScrollView, useColorScheme, View } from "react-native";
 import { MapPin, Navigation, Phone, TriangleAlert, X } from "lucide-react-native";
@@ -18,16 +18,20 @@ import { bearingDegrees, compassLabel, formatDistance, formatDuration, haversine
 import { getRoute, type RouteResult } from "../lib/routes";
 import { submitCommunityReport, type CommunityReportType } from "../lib/reports";
 import { openDirectCall } from "../lib/sos";
-import { requireSupabase } from "../lib/supabase";
+import { requireSupabase, supabase } from "../lib/supabase";
 import { resolveTheme } from "../lib/theme";
 import { useAuthStore } from "../store/useAuthStore";
 import { useExploreStore } from "../store/useExploreStore";
-import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
+import {
+  currentEffectiveLocation,
+  useEffectiveLocation,
+  useLocationStore,
+} from "../store/useLocationStore";
 import { useNetworkStore } from "../store/useNetworkStore";
 import { useSettingsStore } from "../store/useSettingsStore";
 import type { Camp, Facility, OperationalStatus } from "../types";
 
-type TypeFilter = "all" | "care" | "pharmacy" | "shelter" | "camp";
+type TypeFilter = "all" | "care" | "pharmacy" | "shelter" | "camp" | "services";
 
 export default function ExploreScreen() {
   const { t } = useTranslation();
@@ -51,6 +55,7 @@ export default function ExploreScreen() {
     query,
     hydrate,
     sync,
+    syncCamps,
     setFilter,
     setQuery,
     clearError,
@@ -70,6 +75,13 @@ export default function ExploreScreen() {
   const [routeCoords, setRouteCoords] = useState<Array<[number, number]> | undefined>();
   const [routeMode, setRouteMode] = useState<"road" | "direct">("road");
   const [routeLoading, setRouteLoading] = useState(false);
+  const [routeTargetLabel, setRouteTargetLabel] = useState("");
+  const [routeTargetId, setRouteTargetId] = useState<string | null>(null);
+  const lastCampSync = useRef(0);
+  const campRefreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const handledCampRoute = useRef<string | null>(null);
+  const { campRoute } = useLocalSearchParams<{ campRoute?: string }>();
+  const router = useRouter();
 
   useEffect(() => {
     hydrate();
@@ -79,57 +91,103 @@ export default function ExploreScreen() {
   useFocusEffect(
     useCallback(() => {
       void refreshLocation();
-    }, [refreshLocation]),
+      const point = currentEffectiveLocation();
+      if (point && Date.now() - lastCampSync.current > 15_000) {
+        lastCampSync.current = Date.now();
+        void syncCamps(point.lat, point.lng);
+      }
+    }, [refreshLocation, syncCamps]),
   );
 
   useEffect(() => {
-    setRouteInfo(null);
-    setRouteCoords(undefined);
-    setRouteMode("road");
-  }, [selectedFacility?.id, selectedCamp?.id]);
+    const client = supabase;
+    if (!client) return;
+    const channel = client
+      .channel("explore-camps")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "camps" },
+        () => {
+          clearTimeout(campRefreshTimer.current);
+          campRefreshTimer.current = setTimeout(() => {
+            const point = currentEffectiveLocation();
+            if (point) void useExploreStore.getState().syncCamps(point.lat, point.lng);
+          }, 400);
+        },
+      )
+      .subscribe();
+    return () => {
+      clearTimeout(campRefreshTimer.current);
+      void client.removeChannel(channel);
+    };
+  }, []);
+
 
   const center = location ?? { lat: 26.7677, lng: 75.8504, source: "demo" as const };
 
-  const visibleFacilities = useMemo(() => {
+  const filteredFacilities = useMemo(() => {
     const source = searchResults ?? facilities;
-    return source
-      .filter((facility) => {
-        if (filter.adm1 && facility.adm1_pcode !== filter.adm1) return false;
-        if (filter.adm2 && facility.adm2_pcode !== filter.adm2) return false;
-        if (filter.adm3 && facility.adm3_pcode !== filter.adm3) return false;
-        if (typeFilter === "all") return true;
-        if (typeFilter === "care") return facility.type === "hospital" || facility.type === "clinic" || facility.type === "health_post";
-        if (typeFilter === "pharmacy") return facility.type === "pharmacy" || facility.type === "doctors";
-        if (typeFilter === "shelter")
-          return facility.type === "shelter" || facility.type === "assembly_point";
-        return false;
-      })
-      .map((facility) => ({
-        ...facility,
-        distance_m: haversineM(center, { lat: facility.lat, lng: facility.lng }),
-      }))
-      .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0));
-  }, [searchResults, facilities, filter, typeFilter, center]);
+    return source.filter((facility) => {
+      if (filter.adm1 && facility.adm1_pcode !== filter.adm1) return false;
+      if (filter.adm2 && facility.adm2_pcode !== filter.adm2) return false;
+      if (filter.adm3 && facility.adm3_pcode !== filter.adm3) return false;
+      if (typeFilter === "all") return true;
+      if (typeFilter === "care")
+        return (
+          facility.type === "hospital" ||
+          facility.type === "clinic" ||
+          facility.type === "health_post"
+        );
+      if (typeFilter === "pharmacy")
+        return facility.type === "pharmacy" || facility.type === "doctors";
+      if (typeFilter === "shelter")
+        return facility.type === "shelter" || facility.type === "assembly_point";
+      if (typeFilter === "services")
+        return (
+          facility.type === "police_station" ||
+          facility.type === "bus_station" ||
+          facility.type === "train_station" ||
+          facility.type === "fire_station"
+        );
+      return false;
+    });
+  }, [searchResults, facilities, filter, typeFilter]);
+
+  const visibleFacilities = useMemo(
+    () =>
+      filteredFacilities
+        .map((facility) => ({
+          ...facility,
+          distance_m: haversineM(center, { lat: facility.lat, lng: facility.lng }),
+        }))
+        .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0)),
+    [filteredFacilities, center],
+  );
+
+  const filteredCamps = useMemo(
+    () =>
+      (typeFilter === "all" || typeFilter === "camp" ? camps : []).filter((camp) => {
+        if (filter.adm1 && camp.adm1_pcode !== filter.adm1) return false;
+        if (filter.adm2 && camp.adm2_pcode !== filter.adm2) return false;
+        if (filter.adm3 && camp.adm3_pcode !== filter.adm3) return false;
+        if (searchText.trim().length >= 2) {
+          const needle = searchText.trim().toLowerCase();
+          if (!camp.name.toLowerCase().includes(needle)) return false;
+        }
+        return true;
+      }),
+    [camps, filter, typeFilter, searchText],
+  );
 
   const visibleCamps = useMemo(
     () =>
-      (typeFilter === "all" || typeFilter === "camp" ? camps : [])
-        .filter((camp) => {
-          if (filter.adm1 && camp.adm1_pcode !== filter.adm1) return false;
-          if (filter.adm2 && camp.adm2_pcode !== filter.adm2) return false;
-          if (filter.adm3 && camp.adm3_pcode !== filter.adm3) return false;
-          if (searchText.trim().length >= 2) {
-            const needle = searchText.trim().toLowerCase();
-            if (!camp.name.toLowerCase().includes(needle)) return false;
-          }
-          return true;
-        })
+      filteredCamps
         .map((camp) => ({
           ...camp,
           distance_m: haversineM(center, { lat: camp.lat, lng: camp.lng }),
         }))
         .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0)),
-    [camps, filter, typeFilter, center, searchText],
+    [filteredCamps, center],
   );
 
   const selectedTarget = selectedFacility ?? selectedCamp;
@@ -142,12 +200,22 @@ export default function ExploreScreen() {
     setSelectedCamp(null);
   };
 
+  const clearRoute = () => {
+    setRouteInfo(null);
+    setRouteCoords(undefined);
+    setRouteMode("road");
+    setRouteTargetLabel("");
+    setRouteTargetId(null);
+  };
+
   const selectFacility = (facility: Facility) => {
+    if (routeTargetId !== facility.id) clearRoute();
     setSelectedCamp(null);
     setSelectedFacility(facility);
   };
 
   const selectCamp = (camp: Camp) => {
+    if (routeTargetId !== camp.id) clearRoute();
     setSelectedFacility(null);
     setSelectedCamp(camp);
   };
@@ -247,8 +315,9 @@ export default function ExploreScreen() {
     );
   };
 
-  const requestRoute = async () => {
-    if (!selectedTarget) return;
+  const requestRoute = async (targetArg?: Facility | Camp) => {
+    const target = targetArg ?? selectedTarget;
+    if (!target) return;
     const point = location ?? (await refreshLocation());
     if (!point) {
       Alert.alert(t("explore.get_route"), t("errors.no_gps"));
@@ -258,18 +327,42 @@ export default function ExploreScreen() {
     try {
       const result = await getRoute(
         { lat: point.lat, lng: point.lng },
-        { lat: selectedTarget.lat, lng: selectedTarget.lng },
+        { lat: target.lat, lng: target.lng },
         online,
         "driving",
       );
       setRouteInfo(result);
       setRouteCoords(result.coordinates);
       setRouteMode(result.mode);
+      setRouteTargetLabel(
+        "name_en" in target ? target.name_en : target.name,
+      );
+      setRouteTargetId(target.id);
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } finally {
       setRouteLoading(false);
     }
   };
+
+  useEffect(() => {
+    const id = typeof campRoute === "string" && campRoute ? campRoute : null;
+    if (!id) {
+      handledCampRoute.current = null;
+      return;
+    }
+    if (handledCampRoute.current === id) return;
+    const camp = camps.find((item) => item.id === id);
+    if (!camp) return;
+    handledCampRoute.current = id;
+    setFilter({ adm1: null, adm2: null, adm3: null });
+    setTypeFilter("all");
+    setSelectedFacility(null);
+    setSelectedCamp(camp);
+    void requestRoute(camp);
+    router.setParams({ campRoute: "" });
+    // requestRoute is stable enough for this one-shot navigation intent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campRoute, camps, router]);
 
   const routeLabel = routeInfo
     ? routeInfo.mode === "direct"
@@ -313,6 +406,7 @@ export default function ExploreScreen() {
               { value: "care", label: t("facilityTypes.hospital") },
               { value: "pharmacy", label: t("facilityTypes.pharmacy") },
               { value: "shelter", label: t("facilityTypes.shelter") },
+              { value: "services", label: t("explore.services") },
               { value: "camp", label: t("explore.camps") },
             ]}
           />
@@ -433,8 +527,8 @@ export default function ExploreScreen() {
           <MapCanvas
             center={{ lat: center.lat, lng: center.lng }}
             theme={scheme}
-            facilities={visibleFacilities}
-            camps={visibleCamps}
+            facilities={filteredFacilities}
+            camps={filteredCamps}
             height={300}
             route={routeCoords}
             routeMode={routeMode}
@@ -443,7 +537,14 @@ export default function ExploreScreen() {
           />
         </View>
 
-        {routeInfo ? <RouteSummaryCard route={routeInfo} label={routeLabel ?? ""} /> : null}
+        {routeInfo ? (
+          <RouteSummaryCard
+            route={routeInfo}
+            label={routeLabel ?? ""}
+            target={routeTargetLabel}
+            onClear={clearRoute}
+          />
+        ) : null}
 
         <View className="gap-2 px-4">
           <View className="flex-row items-center justify-between">
@@ -455,7 +556,7 @@ export default function ExploreScreen() {
             ) : null}
           </View>
 
-          {visibleCamps.map((camp) => (
+          {visibleCamps.slice(0, 30).map((camp) => (
             <Pressable key={camp.id} onPress={() => selectCamp(camp)}>
               <Card className="gap-1.5">
                 <View className="flex-row items-center justify-between">
@@ -490,7 +591,7 @@ export default function ExploreScreen() {
             </Pressable>
           ))}
 
-          {visibleFacilities.map((facility) => (
+          {visibleFacilities.slice(0, 80).map((facility) => (
             <Pressable key={facility.id} onPress={() => selectFacility(facility)}>
               <Card className="gap-1.5">
                 <View className="flex-row items-center justify-between">
@@ -543,9 +644,12 @@ export default function ExploreScreen() {
           routeLoading={routeLoading}
           onRoute={() => void requestRoute()}
           onClose={clearSelection}
-          onCall={() =>
-            openDirectCall(selectedFacility?.phone ?? selectedCamp?.contact_phone ?? null)
-          }
+          onCall={() => {
+            const phone = selectedFacility?.phone ?? selectedCamp?.contact_phone ?? null;
+            if (!openDirectCall(phone)) {
+              Alert.alert(t("explore.call"), t("explore.no_phone"));
+            }
+          }}
           onReportFacility={() => {
             if (!selectedFacility) return;
             const target = selectedFacility;
@@ -583,13 +687,35 @@ export default function ExploreScreen() {
   );
 }
 
-function RouteSummaryCard({ route, label }: { route: RouteResult; label: string }) {
+function RouteSummaryCard({
+  route,
+  label,
+  target,
+  onClear,
+}: {
+  route: RouteResult;
+  label: string;
+  target: string;
+  onClear: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <View className="px-4">
       <Card className="gap-1 p-3">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1 gap-1">
+            <Badge tone={route.mode === "direct" ? "low" : "stable"} label={label} />
+            {target ? (
+              <AppText variant="caption" numberOfLines={1}>
+                {target}
+              </AppText>
+            ) : null}
+          </View>
+          <Pressable onPress={onClear} accessibilityLabel={t("explore.clear_route")} className="p-1">
+            <X size={16} color="#71717A" />
+          </Pressable>
+        </View>
         <View className="flex-row items-center justify-between">
-          <Badge tone={route.mode === "direct" ? "low" : "stable"} label={label} />
           <AppText variant="caption">
             {formatDistance(route.distance_m)}
             {route.duration_s > 0

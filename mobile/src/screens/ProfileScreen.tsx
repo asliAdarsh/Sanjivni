@@ -13,7 +13,8 @@ import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
 import { ToggleRow } from "../components/ToggleRow";
 import { DEMO_LOCATIONS } from "../lib/theme";
-import { useAuthStore } from "../store/useAuthStore";
+import { isStaffRole, useAuthStore } from "../store/useAuthStore";
+import { VolunteerScanModal } from "../components/VolunteerScanModal";
 import { useSettingsStore } from "../store/useSettingsStore";
 import type { Skill, ThemeMode } from "../types";
 
@@ -49,6 +50,7 @@ export default function ProfileScreen() {
   const [volunteer, setVolunteer] = useState(profile?.volunteer_available ?? false);
   const [skills, setSkills] = useState<Skill[]>(profile?.skills ?? []);
   const [qrOpen, setQrOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
 
   if (!profile) {
     return (
@@ -181,6 +183,13 @@ export default function ProfileScreen() {
           </View>
         </View>
         <Button variant="ghost" title={t("profile.qr")} onPress={() => setQrOpen(true)} />
+        {isStaffRole(profile.role) ? (
+          <Button
+            variant="subtle"
+            title={t("profile.scan_volunteer")}
+            onPress={() => setScanOpen(true)}
+          />
+        ) : null}
       </Card>
 
       <SectionTitle title={t("profile.location")} />
@@ -268,6 +277,8 @@ export default function ProfileScreen() {
           </Card>
         </View>
       </Modal>
+
+      <VolunteerScanModal visible={scanOpen} onClose={() => setScanOpen(false)} />
     </ScreenScroll>
   );
 }

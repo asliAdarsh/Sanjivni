@@ -1,5 +1,5 @@
 import { X } from "lucide-react-native";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { formatDistance } from "../lib/geo";
@@ -71,7 +71,11 @@ export function IncomingSOSModal({
             <Button
               variant="danger"
               title={t("tactical.call")}
-              onPress={() => openDirectCall(beacon.profiles?.phone ?? null)}
+              onPress={() => {
+                if (!openDirectCall(beacon.profiles?.phone ?? null)) {
+                  Alert.alert(t("tactical.call"), t("explore.no_phone"));
+                }
+              }}
             />
             <View className="flex-row gap-2">
               <Button

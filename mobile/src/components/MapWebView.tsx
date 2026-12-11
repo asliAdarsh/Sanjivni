@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
+import { bearingDegrees, compassLabel } from "../lib/geo";
+import { useHeading } from "../hooks/useHeading";
 import type { MapCanvasProps } from "./mapTypes";
 import MapCanvasFallback from "./MapCanvasFallback";
 import { AppText } from "./AppText";
@@ -26,6 +28,19 @@ const MAP_HTML = `<!DOCTYPE html>
     html, body, #map { height: 100%; margin: 0; padding: 0; background: #F8FAFC; }
     #map { position: absolute; inset: 0; }
     .maplibregl-ctrl-attrib { font-size: 10px; }
+    .sanjivni-me {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #FFFFFF; border: 2px solid #18181B;
+      box-shadow: 0 1px 6px rgba(9, 9, 11, 0.35);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sanjivni-me-arrow {
+      width: 0; height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 11px solid #DC2626;
+      transform: translateY(-1px);
+    }
   </style>
 </head>
 <body>
@@ -65,13 +80,15 @@ const MAP_HTML = `<!DOCTYPE html>
         beacons: [],
         hazards: [],
         route: [],
-        routeMode: 'road'
+        routeMode: 'road',
+        heading: 0
       };
       var currentTheme = 'light';
       var mapReady = false;
       var bound = false;
       var lastCenter = null;
       var lastRouteKey = '';
+      var pendingCenter = null;
 
       var map = new maplibregl.Map({
         container: 'map',
@@ -80,8 +97,35 @@ const MAP_HTML = `<!DOCTYPE html>
         zoom: 11,
         attributionControl: false
       });
-      map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
+      map.setMaxZoom(19);
+      map.setMinZoom(3);
+      map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+      map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+      var meElement = document.createElement('div');
+      meElement.className = 'sanjivni-me';
+      meElement.innerHTML = '<div class="sanjivni-me-arrow"></div>';
+      var meMarker = new maplibregl.Marker({
+        element: meElement,
+        rotationAlignment: 'map',
+        pitchAlignment: 'map'
+      }).setLngLat(state.center).addTo(map);
+
+      window.__sanjivniHeading = function (value) {
+        state.heading = Number(value) || 0;
+        meMarker.setRotation(state.heading);
+      };
+
+      window.__sanjivniCenter = function (lng, lat) {
+        pendingCenter = [Number(lng), Number(lat)];
+        if (!mapReady) return;
+        state.center = pendingCenter;
+        pendingCenter = null;
+        lastCenter = state.center;
+        meMarker.setLngLat(state.center);
+        map.easeTo({ center: state.center, duration: 400 });
+      };
 
       function emptyCollection() {
         return { type: 'FeatureCollection', features: [] };
@@ -139,11 +183,6 @@ const MAP_HTML = `<!DOCTYPE html>
               geometry: { type: 'LineString', coordinates: state.route }
             }
           : emptyCollection());
-        setSource('sanjivni-me', {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'Point', coordinates: [state.center[0], state.center[1]] }
-        });
       }
 
       function applyLayerStyles() {
@@ -162,6 +201,10 @@ const MAP_HTML = `<!DOCTYPE html>
               'pharmacy', '#059669',
               'shelter', '#0EA5E9',
               'assembly_point', '#0EA5E9',
+              'police_station', '#3F3F46',
+              'bus_station', '#71717A',
+              'train_station', '#71717A',
+              'fire_station', '#B91C1C',
               '#52525B'
             ],
             'circle-stroke-width': 1.5,
@@ -234,17 +277,6 @@ const MAP_HTML = `<!DOCTYPE html>
             'circle-stroke-color': '#FFFFFF'
           }
         });
-        ensureLayer({
-          id: 'sanjivni-me-ring',
-          type: 'circle',
-          source: 'sanjivni-me',
-          paint: {
-            'circle-radius': 13,
-            'circle-color': '#18181B',
-            'circle-stroke-width': 3,
-            'circle-stroke-color': '#FFFFFF'
-          }
-        });
       }
 
       function bindInteractions() {
@@ -278,6 +310,9 @@ const MAP_HTML = `<!DOCTYPE html>
           setTimeout(render, 300);
           return;
         }
+
+        meMarker.setLngLat([state.center[0], state.center[1]]);
+        meMarker.setRotation(state.heading || 0);
 
         var center = state.center;
         var moved = !lastCenter ||
@@ -329,6 +364,13 @@ const MAP_HTML = `<!DOCTYPE html>
         mapReady = true;
         window.__sanjivniApply = apply;
         if (pending) { apply(pending); }
+        if (pendingCenter) {
+          state.center = pendingCenter;
+          pendingCenter = null;
+          meMarker.setLngLat(state.center);
+          map.jumpTo({ center: state.center });
+          lastCenter = state.center;
+        }
         post({ type: 'ready' });
       });
 
@@ -376,16 +418,26 @@ export default function MapWebView({
   onSelectCamp,
 }: MapCanvasProps) {
   const { t } = useTranslation();
+  const heading = useHeading();
+  const routeBearing =
+    route && route.length > 1
+      ? bearingDegrees(
+          { lat: center.lat, lng: center.lng },
+          { lat: route[route.length - 1][1], lng: route[route.length - 1][0] },
+        )
+      : 0;
+  const direction = heading > 0 ? heading : routeBearing;
   const webRef = useRef<WebViewHandle | null>(null);
   const [pageLoaded, setPageLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const lastSent = useRef("");
+  const lastHeading = useRef(-1);
 
   const payload = useMemo(
     () => ({
       theme,
-      center: [center.lng, center.lat],
       facilities: facilities.map((facility) => ({
         id: facility.id,
         name: facility.name_en,
@@ -421,12 +473,14 @@ export default function MapWebView({
       route: route ?? [],
       routeMode,
     }),
-    [theme, center.lng, center.lat, facilities, camps, beacons, hazards, route, routeMode],
+    [theme, facilities, camps, beacons, hazards, route, routeMode],
   );
 
   const send = useCallback(() => {
     if (!pageLoaded) return;
     const json = JSON.stringify(payload);
+    if (json === lastSent.current) return;
+    lastSent.current = json;
     webRef.current?.injectJavaScript(
       `window.__sanjivniReceive && window.__sanjivniReceive(${JSON.stringify(json)}); true;`,
     );
@@ -435,6 +489,21 @@ export default function MapWebView({
   useEffect(() => {
     send();
   }, [send]);
+
+  useEffect(() => {
+    if (!pageLoaded) return;
+    webRef.current?.injectJavaScript(
+      `window.__sanjivniCenter && window.__sanjivniCenter(${center.lng}, ${center.lat}); true;`,
+    );
+  }, [center.lng, center.lat, pageLoaded]);
+
+  useEffect(() => {
+    if (!pageLoaded || direction === lastHeading.current) return;
+    lastHeading.current = direction;
+    webRef.current?.injectJavaScript(
+      `window.__sanjivniHeading && window.__sanjivniHeading(${direction}); true;`,
+    );
+  }, [direction, pageLoaded]);
 
   useEffect(() => {
     if (failed || mapReady) return;
@@ -470,6 +539,8 @@ export default function MapWebView({
   };
 
   const retry = () => {
+    lastSent.current = "";
+    lastHeading.current = -1;
     setFailed(false);
     setMapReady(false);
     setPageLoaded(false);
@@ -540,6 +611,59 @@ export default function MapWebView({
           <AppText variant="caption">{t("common.loading")}</AppText>
         </View>
       ) : null}
+
+      {mapReady ? (
+        <View
+          pointerEvents="none"
+          className="absolute left-2 top-2 h-11 w-11 items-center justify-center rounded-full border border-line bg-paper/90 dark:border-graphite dark:bg-obsidian/90"
+        >
+          <View style={{ transform: [{ rotate: `${-direction}deg` }] }} className="items-center">
+            <View className="h-2 w-0.5 bg-crimson" />
+            <AppText variant="caption" className="text-[9px] font-bold leading-3">
+              N
+            </AppText>
+          </View>
+          <AppText variant="caption" className="text-[8px] leading-3">
+            {compassLabel(direction)}
+          </AppText>
+        </View>
+      ) : null}
+
+      {mapReady ? (
+        <View
+          pointerEvents="none"
+          className="absolute bottom-2 left-2 max-w-[220px] rounded-lg border border-line bg-paper/90 px-2 py-1.5 dark:border-graphite dark:bg-obsidian/90"
+        >
+          <View className="flex-row flex-wrap gap-x-2 gap-y-0.5">
+            <LegendRow color="#DC2626" label={t("facilityTypes.hospital")} />
+            <LegendRow color="#D97706" label={t("facilityTypes.clinic")} />
+            <LegendRow color="#059669" label={t("facilityTypes.pharmacy")} />
+            <LegendRow color="#0EA5E9" label={t("facilityTypes.shelter")} />
+            <LegendRow color="#71717A" label={t("explore.services")} />
+            <LegendRow color="#059669" label={t("explore.camps")} ring />
+            {beacons.length > 0 ? <LegendRow color="#DC2626" label={t("sos.title")} /> : null}
+            {hazards.length > 0 ? <LegendRow color="#D97706" label={t("tactical.road_blocks")} /> : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function LegendRow({ color, label, ring }: { color: string; label: string; ring?: boolean }) {
+  return (
+    <View className="flex-row items-center gap-1">
+      <View
+        className="h-2 w-2 rounded-full"
+        style={{
+          backgroundColor: ring ? undefined : color,
+          borderColor: color,
+          borderWidth: ring ? 2 : 0,
+        }}
+      />
+      <AppText variant="caption" className="text-[9px] leading-3">
+        {label}
+      </AppText>
     </View>
   );
 }

@@ -13,7 +13,9 @@ Project: `https://supabase.com/dashboard/project/nxqaudbzunybnulmxyvu/sql/new`
    `CREATE TABLE` / `CREATE FUNCTION` / `CREATE TRIGGER` output with no red error.
 3. Run `migrations/002_rls_policies.sql`. Expect 35 `CREATE POLICY` lines.
 4. Run `migrations/003_pg_cron.sql`. Expect two `DO` blocks and a `NOTIFY`.
-5. Check: Table Editor shows `profiles`, `facilities`, `camps`, `camp_stock`, `sos_beacons`,
+5. Run `migrations/004_extra_facility_types.sql` (police/bus/train/fire stations).
+   Existing projects must run this file; fresh one-paste installs already include it.
+6. Check: Table Editor shows `profiles`, `facilities`, `camps`, `camp_stock`, `sos_beacons`,
    `deadman_timers`, `alert_outbox`, `road_blocks`, `volunteer_shifts`, `facility_reports`.
 6. Restart the FastAPI process. The 30-second `alert_outbox`/`deadman_escalate` 404 warnings stop.
 

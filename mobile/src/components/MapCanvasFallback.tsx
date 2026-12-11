@@ -21,6 +21,10 @@ const FACILITY_COLORS: Record<Facility["type"], string> = {
   pharmacy: "#059669",
   shelter: "#0EA5E9",
   assembly_point: "#0EA5E9",
+  police_station: "#3F3F46",
+  bus_station: "#71717A",
+  train_station: "#71717A",
+  fire_station: "#B91C1C",
 };
 
 export default function MapCanvasFallback({

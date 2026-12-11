@@ -1,11 +1,16 @@
 import { requireSupabase } from "./supabase";
 import type { AdminContext, AdminUnit, DeadmanTimer, LatLng, SupplySnapshot } from "../types";
 
+function normalizeTimer(data: unknown): DeadmanTimer | null {
+  if (Array.isArray(data)) return (data[0] as DeadmanTimer | undefined) ?? null;
+  return (data as DeadmanTimer | null) ?? null;
+}
+
 export async function fetchDeadmanTimer(): Promise<DeadmanTimer | null> {
   const client = requireSupabase();
   const { data, error } = await client.from("deadman_timers").select("*").maybeSingle();
   if (error) throw error;
-  return (data as unknown as DeadmanTimer) ?? null;
+  return normalizeTimer(data);
 }
 
 export async function armDeadman(
@@ -23,7 +28,9 @@ export async function armDeadman(
     p_supply_snapshot: snapshot,
   });
   if (error) throw error;
-  return data as unknown as DeadmanTimer;
+  const timer = normalizeTimer(data);
+  if (!timer) throw new Error("deadman_timer_missing");
+  return timer;
 }
 
 export async function checkinDeadman(
@@ -39,7 +46,9 @@ export async function checkinDeadman(
     p_supply_snapshot: snapshot ?? null,
   });
   if (error) throw error;
-  return data as unknown as DeadmanTimer;
+  const timer = normalizeTimer(data);
+  if (!timer) throw new Error("deadman_timer_missing");
+  return timer;
 }
 
 export async function disarmDeadman(): Promise<void> {

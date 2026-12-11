@@ -155,6 +155,22 @@ async function syncViaSupabase(
   };
 }
 
+export async function fetchNearbyCamps(
+  lat: number,
+  lng: number,
+  radiusM = 100_000,
+): Promise<Camp[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc("nearby_camps", {
+    p_lat: lat,
+    p_lng: lng,
+    p_radius_m: radiusM,
+    p_limit: 200,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as Camp[];
+}
+
 export function loadCachedRegion(): RegionHydration {
   return {
     meta: null,

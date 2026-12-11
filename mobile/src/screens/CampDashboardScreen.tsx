@@ -1,6 +1,5 @@
-import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
@@ -11,6 +10,7 @@ import { AppText } from "../components/AppText";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { VolunteerScanModal } from "../components/VolunteerScanModal";
 import { PillarGrid } from "../components/PillarGrid";
 import { ScreenScroll, SectionTitle } from "../components/Screen";
 import { Segmented } from "../components/Segmented";
@@ -20,18 +20,12 @@ import { getCachedCamps, getCachedFacilities } from "../lib/database";
 import { shareFacilitiesCSV, shareFacilitiesGeoJSON } from "../lib/export";
 import { formatDistance } from "../lib/geo";
 import { openDirectCall } from "../lib/sos";
-import { API_URL, isApiConfigured, requireSupabase } from "../lib/supabase";
+import { requireSupabase } from "../lib/supabase";
 import { useAuthStore, canManageRole } from "../store/useAuthStore";
 import { useCampStore, type StockDraft } from "../store/useCampStore";
 import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
 import { useExploreStore } from "../store/useExploreStore";
 import type { CampKind, MedicalDesert, Pillar, Skill, VolunteerMatch } from "../types";
-
-interface CampRouteResult {
-  distance_m: number;
-  duration_s: number;
-  detour_used: boolean;
-}
 
 const CAMP_KINDS: CampKind[] = ["relief", "medical", "temporary", "basecamp"];
 const PILLARS: Pillar[] = ["food", "water", "medicine", "blankets", "volunteers"];
@@ -64,6 +58,7 @@ export default function CampDashboardScreen() {
   const saveStock = useCampStore((state) => state.saveStock);
   const createCamp = useCampStore((state) => state.createCamp);
   const setFacilityCampMode = useCampStore((state) => state.setFacilityCampMode);
+  const updateCampDetails = useCampStore((state) => state.updateCampDetails);
   const exploreFacilities = useExploreStore((state) => state.facilities);
   const meta = useExploreStore((state) => state.meta);
   const hydrateExplore = useExploreStore((state) => state.hydrate);
@@ -79,13 +74,15 @@ export default function CampDashboardScreen() {
   const [contact, setContact] = useState("");
   const [notes, setNotes] = useState("");
   const [facilityId, setFacilityId] = useState<string | null>(null);
-  const [permission, requestPermission] = useCameraPermissions();
-  const [scanned, setScanned] = useState(false);
+  const router = useRouter();
   const [loadingDeserts, setLoadingDeserts] = useState(false);
   const [volunteers, setVolunteers] = useState<VolunteerMatch[]>([]);
   const [skillFilter, setSkillFilter] = useState<Skill | "all">("all");
   const [loadingVolunteers, setLoadingVolunteers] = useState(false);
-  const [routeBusy, setRouteBusy] = useState(false);
+  const [detailName, setDetailName] = useState("");
+  const [detailCapacity, setDetailCapacity] = useState("");
+  const [detailContact, setDetailContact] = useState("");
+  const [detailNotes, setDetailNotes] = useState("");
 
   const selectedCamp = useMemo(
     () => camps.find((camp) => camp.id === selectedId) ?? null,
@@ -112,7 +109,13 @@ export default function CampDashboardScreen() {
         }),
       );
     }
-    if (selectedCamp) setSheltered(String(selectedCamp.sheltered_count));
+    if (selectedCamp) {
+      setSheltered(String(selectedCamp.sheltered_count));
+      setDetailName(selectedCamp.name);
+      setDetailCapacity(selectedCamp.capacity ? String(selectedCamp.capacity) : "");
+      setDetailContact(selectedCamp.contact_phone ?? "");
+      setDetailNotes(selectedCamp.notes ?? "");
+    }
   }, [board, selectedCamp]);
 
   useFocusEffect(
@@ -186,39 +189,25 @@ export default function CampDashboardScreen() {
     }
   };
 
-  const routeToCamp = async () => {
+  const openCampOnMap = () => {
     if (!selectedCamp) return;
-    if (!isApiConfigured) {
-      Alert.alert(t("camp.route_to_camp"), t("errors.not_configured"));
-      return;
-    }
-    const point = location ?? (await refreshLocation());
-    if (!point) {
-      Alert.alert(t("camp.route_to_camp"), t("errors.no_gps"));
-      return;
-    }
-    setRouteBusy(true);
-    try {
-      const params = new URLSearchParams({
-        from_lat: String(point.lat),
-        from_lng: String(point.lng),
-        to_lat: String(selectedCamp.lat),
-        to_lng: String(selectedCamp.lng),
-      });
-      const response = await fetch(`${API_URL}/api/route?${params.toString()}`);
-      if (!response.ok) throw new Error(`route_${response.status}`);
-      const result = (await response.json()) as CampRouteResult;
-      const minutes = Math.round(result.duration_s / 60);
-      Alert.alert(
-        t("camp.route_to_camp"),
-        `${formatDistance(result.distance_m)} · ${minutes} ${t("common.min_short")}${
-          result.detour_used ? ` · ${t("tactical.route")}` : ""
-        }`,
-      );
-    } catch {
-      Alert.alert(t("camp.route_to_camp"), t("tactical.route_failed"));
-    } finally {
-      setRouteBusy(false);
+    router.navigate({
+      pathname: "/(tabs)/explore",
+      params: { campRoute: selectedCamp.id },
+    });
+  };
+
+  const saveCampDetails = async () => {
+    if (!selectedCamp || !canManage) return;
+    const ok = await updateCampDetails(selectedCamp.id, {
+      name: detailName.trim() || selectedCamp.name,
+      capacity: detailCapacity.trim() === "" ? null : Math.max(0, Number(detailCapacity) || 0),
+      contact_phone: detailContact.trim() || null,
+      notes: detailNotes.trim() || null,
+    });
+    if (ok) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert(t("camp.dashboard"), t("camp.supply_saved"));
     }
   };
 
@@ -271,37 +260,6 @@ export default function CampDashboardScreen() {
     }
   };
 
-  const scanResult = async (data: string) => {
-    if (scanned || !selectedId || !profile) return;
-    setScanned(true);
-    try {
-      const parsed = JSON.parse(data) as {
-        type?: string;
-        profile_id?: string;
-        skills?: Skill[];
-      };
-      if (parsed.type !== "sanjivni-volunteer" || typeof parsed.profile_id !== "string") {
-        Alert.alert(t("camp.volunteer_checkin"), t("errors.qr_invalid"));
-        return;
-      }
-      const client = requireSupabase();
-      const { error: shiftError } = await client.from("volunteer_shifts").insert({
-        camp_id: selectedId,
-        volunteer_id: parsed.profile_id,
-        verified_by: profile.id,
-        method: "qr",
-      });
-      if (shiftError) throw shiftError;
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setScanOpen(false);
-      Alert.alert(t("camp.volunteer_checkin"), t("camp.shift_started"));
-    } catch {
-      Alert.alert(t("camp.volunteer_checkin"), t("errors.qr_invalid"));
-    } finally {
-      setScanned(false);
-    }
-  };
-
   const exportGeoJSON = async () => {
     const facilities = exploreFacilities.length > 0 ? exploreFacilities : getCachedFacilities();
     await shareFacilitiesGeoJSON(facilities, camps.length > 0 ? camps : getCachedCamps());
@@ -330,8 +288,8 @@ export default function CampDashboardScreen() {
 
   return (
     <ScreenScroll>
-      <View className="flex-row items-end justify-between">
-        <View className="gap-1">
+      <View className="flex-row flex-wrap items-end justify-between gap-2">
+        <View className="flex-1 gap-1">
           <AppText variant="display">{t("camp.dashboard")}</AppText>
           <AppText variant="caption">
             {profile.assigned_pcode ? `${t("profile.pcode")}: ${profile.assigned_pcode}` : t("camp.temporary_hint")}
@@ -349,13 +307,17 @@ export default function CampDashboardScreen() {
             <Pressable
               key={camp.id}
               onPress={() => select(camp.id)}
-              className={`rounded-xl border px-3 py-2 ${
+              className={`min-w-[140px] rounded-xl border px-3 py-2 ${
                 active
                   ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
                   : "border-line bg-paper dark:border-graphite dark:bg-charcoal"
               }`}
             >
-              <AppText variant="caption" className={active ? "font-semibold text-paper dark:text-obsidian" : "font-semibold"}>
+              <AppText
+                variant="caption"
+                numberOfLines={1}
+                className={active ? "font-semibold text-paper dark:text-obsidian" : "font-semibold"}
+              >
                 {camp.name}
               </AppText>
               <AppText variant="caption" className={active ? "text-paper/70 dark:text-obsidian/70" : ""}>
@@ -373,10 +335,11 @@ export default function CampDashboardScreen() {
 
       {selectedCamp ? (
         <>
+          <SectionTitle title={t("camp.details")} />
           <Card className="gap-3">
-            <View className="flex-row items-start justify-between">
+            <View className="flex-row items-start justify-between gap-2">
               <View className="flex-1 gap-1">
-                <AppText variant="title">{selectedCamp.name}</AppText>
+                <AppText variant="title" numberOfLines={2}>{selectedCamp.name}</AppText>
                 <View className="flex-row flex-wrap items-center gap-1.5">
                   <Badge tone="stable" label={t(`campKinds.${selectedCamp.kind}`)} />
                   <Badge tone={selectedCamp.status} label={t(`status.${selectedCamp.status}`)} />
@@ -408,14 +371,56 @@ export default function CampDashboardScreen() {
                 {t("camp.contact")}: {selectedCamp.contact_phone}
               </AppText>
             ) : null}
-            <View className="flex-row gap-2">
+            <View className="gap-2 rounded-xl border border-line p-3 dark:border-graphite">
+              <AppText variant="label">{t("camp.details")}</AppText>
+              <TextField
+                label={t("camp.name")}
+                value={detailName}
+                onChangeText={setDetailName}
+                editable={canManage}
+              />
+              <View className="flex-row gap-2">
+                <TextField
+                  className="flex-1"
+                  label={t("camp.capacity")}
+                  value={detailCapacity}
+                  onChangeText={setDetailCapacity}
+                  keyboardType="number-pad"
+                  editable={canManage}
+                />
+                <TextField
+                  className="flex-1"
+                  label={t("camp.contact")}
+                  value={detailContact}
+                  onChangeText={setDetailContact}
+                  keyboardType="phone-pad"
+                  editable={canManage}
+                />
+              </View>
+              <TextField
+                label={t("camp.notes")}
+                value={detailNotes}
+                onChangeText={setDetailNotes}
+                multiline
+                editable={canManage}
+              />
+              {canManage ? (
+                <Button
+                  compact
+                  variant="ghost"
+                  title={t("camp.save_details")}
+                  onPress={() => void saveCampDetails()}
+                  loading={saving}
+                />
+              ) : null}
+            </View>
+            <View className="flex-row flex-wrap gap-2">
               <Button
                 className="flex-1"
                 compact
                 variant="subtle"
                 title={t("camp.route_to_camp")}
-                onPress={() => void routeToCamp()}
-                loading={routeBusy}
+                onPress={openCampOnMap}
               />
               <Button
                 className="flex-1"
@@ -523,15 +528,8 @@ export default function CampDashboardScreen() {
                   <Button
                     className="flex-1"
                     variant="ghost"
-                    title={permission?.granted ? t("camp.scan_qr") : t("errors.permission_camera")}
-                    onPress={async () => {
-                      if (!permission?.granted) {
-                        const next = await requestPermission();
-                        if (!next.granted) return;
-                      }
-                      setScanned(false);
-                      setScanOpen(true);
-                    }}
+                    title={t("camp.scan_qr")}
+                    onPress={() => setScanOpen(true)}
                   />
                   <Button
                     className="flex-1"
@@ -773,26 +771,16 @@ export default function CampDashboardScreen() {
         </View>
       </Modal>
 
-      <Modal visible={scanOpen} transparent animationType="slide" onRequestClose={() => setScanOpen(false)}>
-        <View className="flex-1 justify-center bg-obsidian/80 p-5">
-          <Card className="gap-3">
-            <AppText variant="title">{t("camp.scan_qr")}</AppText>
-            <View className="h-64 overflow-hidden rounded-xl">
-              {permission?.granted ? (
-                <CameraView
-                  style={{ flex: 1 }}
-                  facing="back"
-                  barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-                  onBarcodeScanned={scanned ? undefined : (event) => void scanResult(event.data)}
-                />
-              ) : (
-                <AppText variant="caption">{t("errors.permission_camera")}</AppText>
-              )}
-            </View>
-            <Button variant="ghost" title={t("common.close")} onPress={() => setScanOpen(false)} />
-          </Card>
-        </View>
-      </Modal>
+      <VolunteerScanModal
+        visible={scanOpen}
+        campId={selectedId}
+        onClose={() => setScanOpen(false)}
+        onCheckedIn={() => {
+          setScanOpen(false);
+          Alert.alert(t("camp.volunteer_checkin"), t("camp.shift_started"));
+        }}
+      />
+
     </ScreenScroll>
   );
 }

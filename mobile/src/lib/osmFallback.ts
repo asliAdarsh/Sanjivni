@@ -33,6 +33,10 @@ const TYPE_MAP: Record<string, Facility["type"]> = {
   "healthcare:doctor": "doctors",
   "healthcare:pharmacy": "pharmacy",
   "emergency:assembly_point": "assembly_point",
+  "amenity:police": "police_station",
+  "amenity:bus_station": "bus_station",
+  "amenity:fire_station": "fire_station",
+  "railway:station": "train_station",
 };
 
 function text(value: unknown): string | null {
@@ -40,7 +44,7 @@ function text(value: unknown): string | null {
 }
 
 function typeOf(tags: Record<string, unknown>): Facility["type"] | null {
-  for (const key of ["emergency", "healthcare", "amenity"]) {
+  for (const key of ["emergency", "healthcare", "amenity", "railway"]) {
     const value = text(tags[key]);
     if (value && TYPE_MAP[`${key}:${value}`]) return TYPE_MAP[`${key}:${value}`];
   }
@@ -125,8 +129,11 @@ async function queryOverpass(query: string): Promise<OsmElement[]> {
         clearTimeout(timeout);
       }
       if (!response.ok) continue;
-      const payload = (await response.json()) as { elements?: OsmElement[] };
-      if (Array.isArray(payload.elements)) return payload.elements;
+      const payload = (await response.json()) as { elements?: OsmElement[]; error?: string };
+      if (payload.error) continue;
+      if (Array.isArray(payload.elements) && payload.elements.length > 0) {
+        return payload.elements;
+      }
     } catch {
       // Try the next public mirror.
     }
@@ -147,9 +154,9 @@ export async function fetchOsmRegion(
   const bbox = `${box.minLat},${box.minLng},${box.maxLat},${box.maxLng}`;
   const query =
     `[out:json][timeout:25];(` +
-    `nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter)$"](${bbox});` +
+    `nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter|police|bus_station|fire_station)$"](${bbox});` +
     `nwr["healthcare"~"^(hospital|clinic|health_post|doctor|pharmacy)$"](${bbox});` +
-    `nwr["emergency"="assembly_point"](${bbox});` +
+    `nwr["emergency"="assembly_point"](${bbox});nwr["railway"="station"](${bbox});` +
     `);out center tags;`;
 
   const elements = await queryOverpass(query);

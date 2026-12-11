@@ -3,7 +3,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 FacilityType = Literal[
-    "hospital", "clinic", "doctors", "pharmacy", "health_post", "assembly_point", "shelter"
+    "hospital", "clinic", "doctors", "pharmacy", "health_post", "assembly_point", "shelter",
+    "police_station", "bus_station", "train_station", "fire_station"
 ]
 Pillar = Literal["food", "water", "medicine", "blankets", "volunteers"]
 PillarStatus = Literal["critical", "low", "stable"]

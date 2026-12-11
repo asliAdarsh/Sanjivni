@@ -134,7 +134,10 @@
     "route_failed": "मार्ग उपलब्ध नहीं।",
     "camp_needs": "शिविर की लाइव ज़रूरतें",
     "no_camp_needs": "अभी शिविर बोर्ड दर्ज नहीं है।",
-    "route_live": "लाइव OSRM"
+    "route_live": "लाइव OSRM",
+    "services": "सेवाएँ",
+    "clear_route": "मार्ग हटाएँ",
+    "no_phone": "इस स्थान के लिए कोई फ़ोन नंबर दर्ज नहीं है।"
   },
   "survival": {
     "title": "उत्तरजीविता",
@@ -288,7 +291,9 @@
     "skill_any": "कोई भी कौशल",
     "assigned_shift": "स्वयंसेवक चेक-इन हो गया।",
     "route_result": "मार्ग",
-    "supply_risk": "आपूर्ति जोखिम क्रम"
+    "supply_risk": "आपूर्ति जोखिम क्रम",
+    "details": "शिविर विवरण",
+    "save_details": "विवरण सहेजें"
   },
   "pillar": {
     "food": "भोजन",
@@ -365,7 +370,14 @@
     "phone_hint": "SOS के दौरान बचाव दल को दिखाई देता है।",
     "account": "खाता",
     "location": "स्थान",
-    "preferences": "प्राथमिकताएँ"
+    "preferences": "प्राथमिकताएँ",
+    "scan_volunteer": "स्वयंसेवक QR स्कैन करें",
+    "scan_volunteer_hint": "पहचान, कौशल और उपलब्धता जाँचने के लिए स्वयंसेवक बैज स्कैन करें।",
+    "scan_again": "दूसरा बैज स्कैन करें",
+    "verified_volunteer": "शामिल",
+    "volunteer_verified": "स्वयंसेवक सत्यापित",
+    "not_available": "उपलब्ध नहीं",
+    "check_in": "सत्यापित करें और चेक-इन"
   },
   "skills": {
     "first_aid": "प्राथमिक चिकित्सा",
@@ -383,7 +395,11 @@
     "pharmacy": "फ़ार्मेसी",
     "health_post": "स्वास्थ्य चौकी",
     "assembly_point": "सभा स्थल",
-    "shelter": "आश्रय"
+    "shelter": "आश्रय",
+    "police_station": "पुलिस थाना",
+    "bus_station": "बस स्टेशन",
+    "train_station": "रेलवे स्टेशन",
+    "fire_station": "अग्निशमन केंद्र"
   },
   "campKinds": {
     "relief": "राहत शिविर",

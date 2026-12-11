@@ -23,6 +23,10 @@ TYPE_MAP: dict[tuple[str, str], str] = {
     ("amenity", "doctors"): "doctors",
     ("amenity", "pharmacy"): "pharmacy",
     ("amenity", "shelter"): "shelter",
+    ("amenity", "police"): "police_station",
+    ("amenity", "bus_station"): "bus_station",
+    ("amenity", "fire_station"): "fire_station",
+    ("railway", "station"): "train_station",
     ("healthcare", "hospital"): "hospital",
     ("healthcare", "clinic"): "clinic",
     ("healthcare", "health_post"): "health_post",
@@ -61,9 +65,10 @@ def build_query(box: BoundingBox, timeout_s: int = 25) -> str:
     return (
         f"[out:json][timeout:{timeout_s}];"
         "("
-        f'nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter)$"]({b});'
+        f'nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter|police|bus_station|fire_station)$"]({b});'
         f'nwr["healthcare"~"^(hospital|clinic|health_post|doctor|pharmacy)$"]({b});'
         f'nwr["emergency"="assembly_point"]({b});'
+        f'nwr["railway"="station"]({b});'
         ");"
         "out center tags;"
     )
@@ -96,7 +101,7 @@ def _has_devanagari(value: str | None) -> bool:
 
 
 def _type_of(tags: dict[str, Any]) -> str | None:
-    for key in ("emergency", "healthcare", "amenity"):
+    for key in ("emergency", "healthcare", "amenity", "railway"):
         value = _text(tags.get(key))
         if value and (key, value) in TYPE_MAP:
             return TYPE_MAP[(key, value)]
@@ -232,9 +237,15 @@ async def fetch_region(
                 continue
             response.raise_for_status()
             payload = response.json()
+            if isinstance(payload, dict) and payload.get("error"):
+                last_error = ValueError(str(payload["error"])[:300])
+                continue
             elements = payload.get("elements", [])
             if not isinstance(elements, list):
                 raise ValueError("Overpass payload missing elements[]")
+            if not elements:
+                last_error = ValueError("Overpass mirror returned no elements")
+                continue
             return normalize_elements(elements, origin_lat=lat, origin_lng=lng), box
         except (httpx.HTTPError, ValueError) as exc:
             last_error = exc

@@ -63,6 +63,10 @@ const TYPE_MAP: Record<string, string> = {
   "amenity:doctors": "doctors",
   "amenity:pharmacy": "pharmacy",
   "amenity:shelter": "shelter",
+  "amenity:police": "police_station",
+  "amenity:bus_station": "bus_station",
+  "amenity:fire_station": "fire_station",
+  "railway:station": "train_station",
   "healthcare:hospital": "hospital",
   "healthcare:clinic": "clinic",
   "healthcare:health_post": "health_post",
@@ -125,7 +129,7 @@ function text(value: unknown): string | null {
 }
 
 function typeOf(tags: Record<string, unknown>): string | null {
-  for (const key of ["emergency", "healthcare", "amenity"]) {
+  for (const key of ["emergency", "healthcare", "amenity", "railway"]) {
     const value = text(tags[key]);
     if (value && TYPE_MAP[`${key}:${value}`]) return TYPE_MAP[`${key}:${value}`];
   }
@@ -212,9 +216,10 @@ function normalize(elements: Array<Record<string, unknown>>, lat: number, lng: n
 function overpassQuery(box: ReturnType<typeof boundingBox>): string {
   const bbox = `${box.min_lat},${box.min_lng},${box.max_lat},${box.max_lng}`;
   return `[out:json][timeout:25];(` +
-    `nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter)$"](${bbox});` +
+    `nwr["amenity"~"^(hospital|clinic|doctors|pharmacy|shelter|police|bus_station|fire_station)$"](${bbox});` +
     `nwr["healthcare"~"^(hospital|clinic|health_post|doctor|pharmacy)$"](${bbox});` +
     `nwr["emergency"="assembly_point"](${bbox});` +
+    `nwr["railway"="station"](${bbox});` +
     `);out center tags;`;
 }
 
@@ -237,8 +242,19 @@ async function fetchFacilities(box: ReturnType<typeof boundingBox>, lat: number,
         continue;
       }
       if (!response.ok) throw new Error(`Overpass ${response.status}`);
-      const payload = (await response.json()) as { elements?: Array<Record<string, unknown>> };
-      return normalize(payload.elements ?? [], lat, lng);
+      const payload = (await response.json()) as {
+        elements?: Array<Record<string, unknown>>;
+        error?: string;
+      };
+      if (payload.error) {
+        lastError = new Error(payload.error);
+        continue;
+      }
+      if (!payload.elements?.length) {
+        lastError = new Error("Overpass mirror returned no elements");
+        continue;
+      }
+      return normalize(payload.elements, lat, lng);
     } catch (error) {
       lastError = error;
     }

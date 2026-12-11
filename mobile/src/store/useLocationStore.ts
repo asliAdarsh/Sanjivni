@@ -49,8 +49,8 @@ export const useLocationStore = create<LocationState>((set, get) => ({
       watcher = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
-          distanceInterval: 25,
-          timeInterval: 30_000,
+          distanceInterval: 10,
+          timeInterval: 5_000,
         },
         (update) => {
           set({

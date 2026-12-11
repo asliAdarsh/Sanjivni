@@ -64,12 +64,26 @@ def test_normalize_osm_elements_to_centroid_facilities():
             "lon": 75.80,
             "tags": {"amenity": "hospital", "name": "Bir Hospital"},
         },
+        {
+            "type": "node",
+            "id": 6,
+            "lat": 26.845,
+            "lon": 75.805,
+            "tags": {"amenity": "police", "name": "Sanganer Police Station"},
+        },
+        {
+            "type": "node",
+            "id": 7,
+            "lat": 26.844,
+            "lon": 75.806,
+            "tags": {"railway": "station", "name": "Sanganer Railway Station"},
+        },
     ]
 
     result = normalize_elements(elements, origin_lat=26.85, origin_lng=75.80)
 
     by_id = {facility.osm_id: facility for facility in result}
-    assert set(by_id) == {"node/1", "way/2", "relation/3", "node/5"}
+    assert set(by_id) == {"node/1", "way/2", "relation/3", "node/5", "node/6", "node/7"}
     assert by_id["node/1"].type == "hospital"
     assert by_id["node/1"].name_local == "वीर अस्पताल"
     assert by_id["node/1"].phone == "+97714221119"
@@ -78,3 +92,5 @@ def test_normalize_osm_elements_to_centroid_facilities():
     assert by_id["relation/3"].type == "assembly_point"
     assert by_id["relation/3"].lat == 26.875
     assert by_id["node/5"].type == "health_post"
+    assert by_id["node/6"].type == "police_station"
+    assert by_id["node/7"].type == "train_station"

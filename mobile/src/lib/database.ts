@@ -420,6 +420,19 @@ export function cacheRegion(collection: GeoCollection, adminUnits: AdminUnit[] =
   });
 }
 
+export function cacheCamps(camps: Camp[]): void {
+  if (camps.length === 0) return;
+  const collection: GeoCollection = {
+    type: "FeatureCollection",
+    features: camps.map((camp) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [camp.lng, camp.lat] },
+      properties: { ...camp, layer: "camp" },
+    })),
+  };
+  cacheRegion(collection, []);
+}
+
 export function getCachedFacilities(): Facility[] {
   const db = getDb();
   if (!db) {
