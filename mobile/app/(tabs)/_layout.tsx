@@ -1,0 +1,100 @@
+import { Tabs } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { HeartPulse, Map as MapIcon, Radio, Tent, UserRound } from "lucide-react-native";
+import { useColorScheme } from "nativewind";
+import { useEffect } from "react";
+
+import { GlobalSOSAlert } from "../../src/components/GlobalSOSAlert";
+import { HeaderToggles } from "../../src/components/HeaderToggles";
+import { useDeadmanWatcher } from "../../src/hooks/useDeadmanWatcher";
+import { useAutoRegionSync, useNetworkFlush } from "../../src/hooks/useAutoSync";
+import { useRealtimeSOS } from "../../src/hooks/useRealtimeSOS";
+import { useRollingOfflineMap } from "../../src/hooks/useRollingOfflineMap";
+import { useAuthStore, isStaffRole } from "../../src/store/useAuthStore";
+import { useExploreStore } from "../../src/store/useExploreStore";
+import { useEffectiveLocation, useLocationStore } from "../../src/store/useLocationStore";
+
+export default function TabsLayout() {
+  const { t } = useTranslation();
+  const profile = useAuthStore((state) => state.profile);
+  const staff = isStaffRole(profile?.role);
+  const location = useEffectiveLocation();
+  const startLocation = useLocationStore((state) => state.start);
+  const hydrateExplore = useExploreStore((state) => state.hydrate);
+  const { colorScheme } = useColorScheme();
+  const dark = colorScheme === "dark";
+
+  useDeadmanWatcher();
+  useNetworkFlush();
+  useAutoRegionSync(location);
+  useRealtimeSOS(location, staff);
+  useRollingOfflineMap();
+
+  useEffect(() => {
+    void startLocation();
+    hydrateExplore();
+  }, [startLocation, hydrateExplore]);
+
+  return (
+    <>
+      <Tabs
+        screenOptions={{
+          headerRight: () => <HeaderToggles />,
+          headerStyle: { backgroundColor: dark ? "#09090B" : "#FFFFFF" },
+          headerTitleStyle: { fontWeight: "600", fontSize: 16 },
+          headerShadowVisible: false,
+          tabBarActiveTintColor: "#DC2626",
+          tabBarInactiveTintColor: dark ? "#71717A" : "#A1A1AA",
+          tabBarStyle: {
+            backgroundColor: dark ? "#09090B" : "#FFFFFF",
+            borderTopColor: dark ? "#27272A" : "#E4E4E7",
+            height: 64,
+            paddingTop: 6,
+            paddingBottom: 8,
+          },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+          tabBarHideOnKeyboard: true,
+        }}
+      >
+        <Tabs.Screen
+          name="explore"
+          options={{
+            title: t("nav.explore"),
+            tabBarIcon: ({ color }) => <MapIcon size={20} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="survival"
+          options={{
+            title: t("nav.survival"),
+            tabBarIcon: ({ color }) => <HeartPulse size={20} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="camp"
+          options={{
+            title: t("nav.camp"),
+            href: staff ? undefined : null,
+            tabBarIcon: ({ color }) => <Tent size={20} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="tactical"
+          options={{
+            title: t("nav.tactical"),
+            href: staff ? undefined : null,
+            tabBarIcon: ({ color }) => <Radio size={20} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{
+            title: t("nav.profile"),
+            tabBarIcon: ({ color }) => <UserRound size={20} color={color} />,
+          }}
+        />
+      </Tabs>
+      {staff ? <GlobalSOSAlert /> : null}
+    </>
+  );
+}
