@@ -13,7 +13,7 @@ export function GlobalSOSAlert() {
   const acknowledge = useTacticalStore((state) => state.acknowledge);
   const resolve = useTacticalStore((state) => state.resolve);
   const soundRef = useRef<Audio.Sound | null>(null);
-  const hapticTimer = useRef<number | undefined>(undefined);
+  const hapticTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;

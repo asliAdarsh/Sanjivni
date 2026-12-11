@@ -12,6 +12,7 @@ from .supabase import SupabaseClient, SupabaseError
 
 log = logging.getLogger("sanjivni.alerts")
 MAX_ATTEMPTS = 4
+_schema_missing_logged = False
 
 
 async def deliver_pending(
@@ -90,11 +91,28 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _log_schema_error(prefix: str, exc: SupabaseError) -> None:
+    global _schema_missing_logged
+    text = str(exc)
+    missing = any(marker in text for marker in ("PGRST205", "PGRST202", "Could not find the"))
+    if missing:
+        if not _schema_missing_logged:
+            _schema_missing_logged = True
+            log.error(
+                "%s: Supabase schema is missing/deferred. Apply supabase/migrations "
+                "(see supabase/README.md), then restart the API. First error: %s",
+                prefix,
+                text,
+            )
+        return
+    log.warning("%s failed: %s", prefix, text)
+
+
 async def run_escalation(supabase: SupabaseClient) -> int:
     """Server-side dead-man escalation (complements pg_cron; SKIP LOCKED safe)."""
     try:
         result: Any = await supabase.rpc("deadman_escalate")
         return int(result or 0)
     except SupabaseError as exc:
-        log.warning("deadman escalation failed: %s", exc)
+        _log_schema_error("deadman escalation", exc)
         return 0

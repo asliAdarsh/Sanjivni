@@ -9,7 +9,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from ..config import Settings
-from .alerts import deliver_pending, run_escalation
+from .alerts import _log_schema_error, deliver_pending, run_escalation
 from .supabase import SupabaseClient, SupabaseError, SupabaseNotConfigured
 
 log = logging.getLogger("sanjivni.scheduler")
@@ -29,7 +29,9 @@ def start_scheduler(
             created = await run_escalation(supabase)
             if created:
                 log.warning("dead-man escalation created %s beacon(s)", created)
-        except (SupabaseError, SupabaseNotConfigured) as exc:
+        except SupabaseError as exc:
+            _log_schema_error("deadman escalation", exc)
+        except SupabaseNotConfigured as exc:
             log.warning("escalation tick failed: %s", exc)
 
     async def outbox() -> None:
@@ -37,13 +39,17 @@ def start_scheduler(
             stats = await deliver_pending(supabase, settings, http)
             if any(stats.values()):
                 log.info("alert outbox: %s", stats)
-        except (SupabaseError, SupabaseNotConfigured) as exc:
+        except SupabaseError as exc:
+            _log_schema_error("alert outbox", exc)
+        except SupabaseNotConfigured as exc:
             log.warning("outbox tick failed: %s", exc)
 
     async def expire() -> None:
         try:
             await supabase.rpc("expire_road_blocks")
-        except (SupabaseError, SupabaseNotConfigured) as exc:
+        except SupabaseError as exc:
+            _log_schema_error("road-block expiry", exc)
+        except SupabaseNotConfigured as exc:
             log.warning("road-block expiry tick failed: %s", exc)
 
     scheduler.add_job(

@@ -7,13 +7,26 @@ Expo SDK 54 development build (React Native 0.81, New Architecture).
 ```bash
 npm install
 cp .env.example .env
-npx tsc --noEmit              # type check
-npx expo export --platform android   # bundle check
-npx expo run:android          # dev build (needs Android SDK/emulator)
+npx tsc --noEmit                    # type check
+npx expo export --platform android  # bundle check
+npx expo start --dev-client         # after a development build is installed
 ```
 
-MapLibre, background location, expo-av and the QR camera need native modules — Expo Go will not
-run this app.
+**Expo Go cannot run this app.** MapLibre, background location, expo-av and the QR camera are
+native modules. Expo Go's SDK must match the project (54), and even then MapLibre is missing.
+Build a development client once:
+
+- Cloud (no Android SDK needed):
+  ```bash
+  npx eas-cli login
+  npx eas-cli build --profile development --platform android
+  # install the APK from the build link, then: npx expo start --dev-client
+  ```
+- Local: install Android Studio + JDK 17, set `ANDROID_HOME`, then `npx expo run:android`.
+  `npx expo prebuild` writes `android/` with the MapLibre/expo-av plugins.
+
+If `npx expo start` says "Using Expo Go", press `s` to switch to the development build or start
+with `--dev-client`.
 
 ## Structure
 

@@ -89,7 +89,7 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
   }, [timer?.armed, timer?.paused_until, timer?.last_reset_at, timer?.interval_minutes, timer?.grace_minutes, location, alarmLevel, pause]);
 
   useEffect(() => {
-    let hapticTimer: number | undefined;
+    let hapticTimer: ReturnType<typeof setInterval> | undefined;
 
     const startAlarm = async () => {
       try {

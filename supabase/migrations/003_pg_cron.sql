@@ -59,3 +59,6 @@ $$;
 
 revoke execute on function public.expire_road_blocks() from public, anon, authenticated;
 grant execute on function public.expire_road_blocks() to service_role;
+
+-- Tell PostgREST to pick up the new tables/functions immediately.
+notify pgrst, 'reload schema';
