@@ -48,6 +48,9 @@ The edge function implements the same contract without the FastAPI service.
 - Packs within 8 km of the same style are reused; automatic download triggers on first fix and
   then every ~8 km of movement. Explore exposes storage usage, live %, manual download and clear.
 - Theme switch downloads the matching style; the previous style remains until LRU eviction.
+- Expo Go (`Constants.executionEnvironment === StoreClient`) renders `MapCanvasFallback`, a
+  coordinate plot from cached rows, and disables pack downloads/background tasks; no MapLibre
+  module is evaluated in that sandbox.
 
 ## Admin drill-down
 

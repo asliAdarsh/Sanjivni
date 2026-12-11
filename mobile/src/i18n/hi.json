@@ -106,7 +106,10 @@
     "facility_reports": "स्थिति की रिपोर्ट करें",
     "filters": "फ़िल्टर",
     "basecamp_zone": "आश्रय क्षेत्र",
-    "distance": "दूरी"
+    "distance": "दूरी",
+    "explore.preview_mode": "Expo Go पूर्वावलोकन",
+    "explore.preview_hint": "स्थान कैश डेटा से दिखाए गए हैं। वेक्टर नक्शा टाइल्स और ऑफ़लाइन पैक के लिए डेवलपमेंट बिल्ड आवश्यक है।",
+    "explore.offline_unavailable": "ऑफ़लाइन टाइल्स के लिए डेवलपमेंट बिल्ड आवश्यक है।"
   },
   "survival": {
     "title": "उत्तरजीविता",

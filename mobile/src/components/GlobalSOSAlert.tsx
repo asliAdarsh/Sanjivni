@@ -1,9 +1,26 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 
 import { IncomingSOSModal } from "../components/IncomingSOSModal";
 import { useTacticalStore } from "../store/useTacticalStore";
+
+interface SoundLike {
+  playAsync(): Promise<unknown>;
+  stopAsync(): Promise<unknown>;
+  unloadAsync(): Promise<unknown>;
+}
+
+interface AudioModule {
+  setAudioModeAsync(mode: Record<string, unknown>): Promise<void>;
+  Sound: {
+    createAsync(source: number, options: Record<string, unknown>): Promise<{ sound: SoundLike }>;
+  };
+}
+
+function loadAudio(): AudioModule {
+  const module = require("expo-av") as { Audio: AudioModule };
+  return module.Audio;
+}
 
 /** App-wide rescuer alert: siren + vibration + dispatch modal for new SOS. */
 export function GlobalSOSAlert() {
@@ -12,7 +29,7 @@ export function GlobalSOSAlert() {
   const dismiss = useTacticalStore((state) => state.dismissIncoming);
   const acknowledge = useTacticalStore((state) => state.acknowledge);
   const resolve = useTacticalStore((state) => state.resolve);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<SoundLike | null>(null);
   const hapticTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(() => {
@@ -21,8 +38,9 @@ export function GlobalSOSAlert() {
     const start = async () => {
       if (!incoming || !soundEnabled) return;
       try {
-        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: true });
-        const { sound } = await Audio.Sound.createAsync(require("../../assets/siren.wav"), {
+        const audio = loadAudio();
+        await audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: true });
+        const { sound } = await audio.Sound.createAsync(require("../../assets/siren.wav"), {
           isLooping: true,
           volume: 0.9,
         });

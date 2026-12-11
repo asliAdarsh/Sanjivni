@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { checkinDeadman, disarmDeadman, fetchDeadmanTimer, armDeadman, pauseDeadmanForShelter } from "../lib/deadman";
+import { isExpoGo } from "../lib/environment";
 import { startDeadmanBackground, stopDeadmanBackground, type ShelterGeofence } from "../lib/backgroundTasks";
 import { getCachedCamps, getCachedFacilities } from "../lib/database";
 import { haversineM } from "../lib/geo";
@@ -84,7 +85,9 @@ export const useDeadmanStore = create<DeadmanState>((set, get) => ({
         useSurvivalStore.getState().snapshot(),
       );
       set({ timer, busy: false, lastCheckinSource: "arm" });
-      await startDeadmanBackground(shelterGeofences(position), intervalMinutes);
+      if (!isExpoGo) {
+        await startDeadmanBackground(shelterGeofences(position), intervalMinutes);
+      }
       return true;
     } catch (error) {
       set({ busy: false, error: error instanceof Error ? error.message : "errors.generic" });

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { isExpoGo } from "../lib/environment";
 import {
   clearOfflinePacks,
   ensureOfflineBubble,
@@ -35,6 +36,10 @@ export const useOfflineMapStore = create<OfflineMapState>((set) => ({
   },
 
   download: async (center, style) => {
+    if (isExpoGo) {
+      set({ error: "explore.offline_unavailable" });
+      return;
+    }
     set({ downloading: true, percentage: 0, error: null });
     try {
       await ensureOfflineBubble(center, style, (progress) => {

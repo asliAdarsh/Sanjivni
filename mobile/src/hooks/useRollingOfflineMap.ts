@@ -1,6 +1,7 @@
 import { useColorScheme } from "nativewind";
 import { useEffect, useRef } from "react";
 
+import { isExpoGo } from "../lib/environment";
 import { useEffectiveLocation } from "../store/useLocationStore";
 import { useNetworkStore } from "../store/useNetworkStore";
 import { useOfflineMapStore } from "../store/useOfflineMapStore";
@@ -18,7 +19,7 @@ export function useRollingOfflineMap(): void {
   const last = useRef<{ lat: number; lng: number; style: "light" | "dark" } | null>(null);
 
   useEffect(() => {
-    if (!online || !location) return;
+    if (isExpoGo || !online || !location) return;
     const style = resolveTheme(theme, colorScheme);
     if (
       last.current &&

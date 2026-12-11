@@ -1,4 +1,3 @@
-import { Audio } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { Pedometer } from "expo-sensors";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +13,25 @@ import { useAuthStore } from "../store/useAuthStore";
  * - Shelter zones pause escalation.
  * - T+0 local siren/vibration; T+15/T+30 are server-side (pg_cron / FastAPI).
  */
+interface SoundLike {
+  playAsync(): Promise<unknown>;
+  stopAsync(): Promise<unknown>;
+  unloadAsync(): Promise<unknown>;
+}
+
+interface AudioModule {
+  setAudioModeAsync(mode: Record<string, unknown>): Promise<void>;
+  Sound: {
+    createAsync(source: number, options: Record<string, unknown>): Promise<{ sound: SoundLike }>;
+  };
+}
+
+/** Lazy require keeps Expo Go alive even if the legacy expo-av module is absent. */
+function loadAudio(): AudioModule {
+  const module = require("expo-av") as { Audio: AudioModule };
+  return module.Audio;
+}
+
 export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
   const profile = useAuthStore((state) => state.profile);
   const timer = useDeadmanStore((state) => state.timer);
@@ -23,7 +41,7 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
   const refresh = useDeadmanStore((state) => state.refresh);
   const location = useEffectiveLocation();
   const [level, setLevel] = useState<0 | 1 | 2 | 3>(0);
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<SoundLike | null>(null);
   const lastUnlockCheckin = useRef(0);
 
   useEffect(() => {
@@ -94,8 +112,9 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
     const startAlarm = async () => {
       try {
         if (!soundRef.current) {
-          await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: false });
-          const { sound } = await Audio.Sound.createAsync(require("../../assets/siren.wav"), {
+          const audio = loadAudio();
+          await audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: false });
+          const { sound } = await audio.Sound.createAsync(require("../../assets/siren.wav"), {
             isLooping: true,
             volume: 0.7,
           });

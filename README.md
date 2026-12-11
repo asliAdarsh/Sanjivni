@@ -45,7 +45,11 @@ cd mobile
 npm install
 cp .env.example .env      # EXPO_PUBLIC_SUPABASE_URL / ANON_KEY / API_URL
 npx expo run:android      # development build (MapLibre needs native code)
+npx expo start --go       # Expo Go preview (SDK 54 Go app; coordinate plot instead of MapLibre)
 ```
+
+Expo Go preview limitations: no vector map tiles/offline packs, no background location/geofence.
+The full app (MapLibre, background Dead-Man checks, offline packs) requires a development build.
 
 ## Environment
 

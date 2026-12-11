@@ -1,11 +1,35 @@
-import { OfflineManager } from "@maplibre/maplibre-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type {
+  OfflinePack,
+  OfflinePackCreateOptions,
+  OfflinePackError,
+  OfflinePackProgressListener,
+} from "@maplibre/maplibre-react-native";
 
+import { isExpoGo } from "./environment";
 import { boundingBox, haversineM } from "./geo";
 import { MAP_STYLE_URLS, OFFLINE_BUBBLE_KM, OFFLINE_MAP_CAP_BYTES, OFFLINE_MAP_ZOOM } from "./theme";
 
 const REGISTRY_KEY = "sanjivni.offline.packs.v1";
 const ESTIMATED_PACK_BYTES = 20 * 1024 * 1024;
+
+interface OfflineManagerApi {
+  getPacks(): Promise<OfflinePack[]>;
+  deletePack(id: string): Promise<void>;
+  createPack(
+    options: OfflinePackCreateOptions,
+    progressListener: OfflinePackProgressListener,
+    errorListener: (pack: OfflinePack, error: OfflinePackError) => void,
+  ): Promise<OfflinePack>;
+}
+
+/** Lazily required so Expo Go never evaluates the missing native MapLibre module. */
+function offlineManager(): OfflineManagerApi {
+  const nativeModule = require("@maplibre/maplibre-react-native") as {
+    OfflineManager: OfflineManagerApi;
+  };
+  return nativeModule.OfflineManager;
+}
 
 export interface OfflinePackEntry {
   id: string;
@@ -41,7 +65,7 @@ async function writeRegistry(entries: OfflinePackEntry[]): Promise<void> {
 
 async function reconcileRegistry(): Promise<OfflinePackEntry[]> {
   const registry = await readRegistry();
-  const packs = await OfflineManager.getPacks();
+  const packs = await offlineManager().getPacks();
   const activeIds = new Set(packs.map((pack) => pack.id));
   const known = new Set(registry.map((entry) => entry.id));
   const next = registry.filter((entry) => activeIds.has(entry.id));
@@ -72,7 +96,7 @@ async function evictFor(registry: OfflinePackEntry[], incomingBytes: number): Pr
     const victim = entries.shift();
     if (!victim) break;
     try {
-      await OfflineManager.deletePack(victim.id);
+      await offlineManager().deletePack(victim.id);
     } catch {
       // Native pack may already be gone.
     }
@@ -87,6 +111,7 @@ export async function ensureOfflineBubble(
   style: "light" | "dark",
   onProgress?: (progress: OfflineProgress) => void,
 ): Promise<OfflinePackEntry | null> {
+  if (isExpoGo) return null;
   let registry = await reconcileRegistry();
   const reusable = registry.find(
     (entry) =>
@@ -111,7 +136,7 @@ export async function ensureOfflineBubble(
     lastUsedAt: createdAt,
   };
 
-  const pack = await OfflineManager.createPack(
+  const pack = await offlineManager().createPack(
     {
       mapStyle: MAP_STYLE_URLS[style],
       bounds: [box.minLng, box.minLat, box.maxLng, box.maxLat],
@@ -160,17 +185,19 @@ export async function ensureOfflineBubble(
 }
 
 export async function offlinePackStorage(): Promise<{ entries: OfflinePackEntry[]; totalBytes: number }> {
+  if (isExpoGo) return { entries: [], totalBytes: 0 };
   const entries = await reconcileRegistry();
   const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
   return { entries, totalBytes };
 }
 
 export async function clearOfflinePacks(): Promise<void> {
+  if (isExpoGo) return;
   const entries = await reconcileRegistry();
   await Promise.all(
     entries.map(async (entry) => {
       try {
-        await OfflineManager.deletePack(entry.id);
+        await offlineManager().deletePack(entry.id);
       } catch {
         // Already deleted natively.
       }

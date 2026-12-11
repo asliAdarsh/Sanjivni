@@ -13,6 +13,7 @@ import MapCanvas from "../components/MapCanvas";
 import { Screen } from "../components/Screen";
 import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
+import { isExpoGo } from "../lib/environment";
 import { formatDistance, haversineM } from "../lib/geo";
 import { openDirectCall } from "../lib/sos";
 import { requireSupabase } from "../lib/supabase";
@@ -282,6 +283,9 @@ export default function ExploreScreen() {
                 {(offlineBytes / (1024 * 1024)).toFixed(1)} MB · {offlineEntries.length} {t("explore.tile_pack")}
               </AppText>
             </View>
+            {isExpoGo ? (
+              <AppText variant="caption">{t("explore.preview_hint")}</AppText>
+            ) : null}
             {offlineDownloading ? (
               <View className="gap-1">
                 <AppText variant="caption">{t("explore.downloading")} {Math.round(offlinePercentage)}%</AppText>
@@ -298,9 +302,9 @@ export default function ExploreScreen() {
                 className="flex-1"
                 compact
                 variant="ghost"
-                title={t("explore.download_area")}
+                title={isExpoGo ? t("explore.offline_unavailable") : t("explore.download_area")}
                 onPress={() => void downloadOffline({ lat: center.lat, lng: center.lng }, scheme)}
-                disabled={offlineDownloading}
+                disabled={offlineDownloading || isExpoGo}
               />
               <Button
                 className="flex-1"
@@ -308,7 +312,7 @@ export default function ExploreScreen() {
                 variant="subtle"
                 title={t("explore.clear_cache")}
                 onPress={() => void clearOffline()}
-                disabled={offlineEntries.length === 0}
+                disabled={offlineEntries.length === 0 || isExpoGo}
               />
             </View>
           </Card>

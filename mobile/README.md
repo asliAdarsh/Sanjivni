@@ -12,9 +12,21 @@ npx expo export --platform android  # bundle check
 npx expo start --dev-client         # after a development build is installed
 ```
 
-**Expo Go cannot run this app.** MapLibre, background location, expo-av and the QR camera are
-native modules. Expo Go's SDK must match the project (54), and even then MapLibre is missing.
-Build a development client once:
+### Expo Go preview (SDK 54 only)
+
+The UI can run in Expo Go, with a reduced map:
+
+- Install **Expo Go for SDK 54** (your SDK 58 build refuses SDK 54):
+  <https://expo.dev/go?sdkVersion=54&platform=android&device=true>
+- Start with `npm run start:go` (or `npx expo start --go`).
+- MapLibre is replaced by a coordinate plot built from cached facilities/camps/beacons. Offline
+  tile packs, background GPS and shelter geofencing are disabled; the button explains this.
+- Everything else works: auth, SQLite cache, survival tracker, SOS queue, realtime dispatch,
+  camera QR, exports, theme/language. Siren falls back to haptics if `expo-av` is unavailable.
+
+### Full development build
+
+MapLibre, background location and reliable audio need native code. Build a development client once:
 
 - Cloud (no Android SDK needed):
   ```bash
@@ -26,7 +38,7 @@ Build a development client once:
   `npx expo prebuild` writes `android/` with the MapLibre/expo-av plugins.
 
 If `npx expo start` says "Using Expo Go", press `s` to switch to the development build or start
-with `--dev-client`.
+with `--dev-client`. The Expo Go preview renders the same screens with the fallback map.
 
 ## Structure
 

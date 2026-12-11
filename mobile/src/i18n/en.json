@@ -106,7 +106,10 @@
     "facility_reports": "Report status",
     "filters": "Filters",
     "basecamp_zone": "Shelter zone",
-    "distance": "Distance"
+    "distance": "Distance",
+    "explore.preview_mode": "Expo Go preview",
+    "explore.preview_hint": "Locations plotted from cached data. Vector map tiles and offline packs need a development build.",
+    "explore.offline_unavailable": "Offline tiles require a development build."
   },
   "survival": {
     "title": "Survival",
