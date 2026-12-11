@@ -57,7 +57,7 @@ GPS is required. See `mobile/README.md`.
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `SUPABASE_URL` | backend / edge function | project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | backend / edge function | server-side writes (never in mobile) |
+| `SUPABASE_SERVICE_ROLE_KEY` | backend / edge function | **secret** key (`sb_secret_...`) or legacy `service_role` JWT; publishable/anon keys cannot escalate or drain the outbox |
 | `EXPO_PUBLIC_SUPABASE_URL` | mobile | project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | mobile | publishable anon key |
 | `EXPO_PUBLIC_API_URL` | mobile | FastAPI base URL, no trailing slash |

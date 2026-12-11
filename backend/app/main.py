@@ -33,6 +33,17 @@ async def lifespan(app: FastAPI):
     if settings.scheduler_enabled:
         app.state.scheduler = start_scheduler(settings, supabase, http)
 
+    if (
+        settings.supabase_url
+        and settings.supabase_service_role_key
+        and not settings.supabase_configured
+    ):
+        log.error(
+            "SUPABASE_SERVICE_ROLE_KEY is a publishable/anon key. Use the secret key "
+            "(sb_secret_...) or the legacy service_role JWT; backend writes and dead-man "
+            "escalation are disabled until then."
+        )
+
     log.info("Sanjivni API ready (supabase=%s)", settings.supabase_configured)
     try:
         yield

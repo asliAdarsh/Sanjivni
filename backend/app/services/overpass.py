@@ -11,9 +11,9 @@ from ..schemas import BoundingBox, FacilityIn
 
 OVERPASS_MIRRORS = (
     "{base}",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 )
 
 # amenity / healthcare / emergency -> facility_type
