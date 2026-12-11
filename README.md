@@ -1,0 +1,66 @@
+# Sanjivni
+
+Offline-first, real-time geospatial disaster response, survival and healthcare logistics platform.
+
+- **Mobile**: React Native + Expo (development build), Expo Router, NativeWind, MapLibre, expo-sqlite, Zustand.
+- **Data / Realtime / Auth**: Supabase (PostgreSQL + PostGIS, RLS, Realtime).
+- **Compute**: FastAPI (Hugging Face Spaces / Koyeb / Render) **or** Supabase Edge Functions + pg_cron.
+
+## Layout
+
+```
+backend/    FastAPI region sync, camps, burn rate, OSRM routing (Docker, port 7860/$PORT)
+mobile/     Expo app (Android/iOS)
+supabase/   migrations/ (schema, RLS, pg_cron) + functions/region-sync
+phases/     implementation log per phase
+```
+
+## Quick start
+
+### 1. Database
+
+```bash
+supabase db push          # applies supabase/migrations in order
+```
+
+`003_pg_cron.sql` needs the pg_cron extension (Supabase: Database → Extensions).
+
+### 2. Backend (option A)
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+uvicorn app.main:app --reload --port 7860
+```
+
+Docker / HF Spaces: `docker build -t sanjivni-api . && docker run -p 7860:7860 --env-file .env sanjivni-api`.
+Health: `GET /health`. Region sync: `POST /api/region/sync`.
+
+### 3. Mobile
+
+```bash
+cd mobile
+npm install
+cp .env.example .env      # EXPO_PUBLIC_SUPABASE_URL / ANON_KEY / API_URL
+npx expo run:android      # development build (MapLibre needs native code)
+```
+
+## Environment
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `SUPABASE_URL` | backend / edge function | project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | backend / edge function | server-side writes (never in mobile) |
+| `EXPO_PUBLIC_SUPABASE_URL` | mobile | project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | mobile | publishable anon key |
+| `EXPO_PUBLIC_API_URL` | mobile | FastAPI base URL, no trailing slash |
+| `CORS_ORIGINS` | backend | comma-separated allowed origins (default `*`) |
+
+## Docs
+
+- `phases/phase-1-db-auth.md` — schema, RLS, auth trigger, auth flow
+- `phases/phase-2-offline-maps.md` — region sync, SQLite cache, MapLibre packs, LRU
+- `phases/phase-3-sos-camps.md` — dead-man escalation, SOS queue, 5-pillar board, dispatch
+- `phases/phase-4-deploy.md` — deployment, envs, operations
