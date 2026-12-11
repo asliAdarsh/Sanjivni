@@ -58,9 +58,21 @@ npx expo run:android      # development build (MapLibre needs native code)
 | `EXPO_PUBLIC_API_URL` | mobile | FastAPI base URL, no trailing slash |
 | `CORS_ORIGINS` | backend | comma-separated allowed origins (default `*`) |
 
+## Verification
+
+```bash
+cd backend && ./.venv/Scripts/python.exe -m pytest -q     # 17 passed
+cd mobile && npm run typecheck && npm run export:android    # bundles ~4.1k modules
+```
+
+PostGIS migrations were applied to a clean PostgreSQL 17 + PostGIS 3.5 database with
+Supabase-like roles, and the integration script covered auth triggers, pcode RLS, camp
+seeding/burn-rate, hospital-to-camp, SOS dispatch and T+15/T+30 dead-man escalation.
+
 ## Docs
 
 - `phases/phase-1-db-auth.md` — schema, RLS, auth trigger, auth flow
 - `phases/phase-2-offline-maps.md` — region sync, SQLite cache, MapLibre packs, LRU
 - `phases/phase-3-sos-camps.md` — dead-man escalation, SOS queue, 5-pillar board, dispatch
 - `phases/phase-4-deploy.md` — deployment, envs, operations
+- `mobile/README.md` — client architecture and dev-build commands
