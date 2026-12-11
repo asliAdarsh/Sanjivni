@@ -60,7 +60,7 @@ src/hooks/           passive dead-man watcher, realtime SOS, auto sync
 | --- | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | yes | publishable key |
-| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL. Use `http://10.0.2.2:7860` on an Android emulator or `http://<PC-LAN-IP>:7860` on a phone — never `127.0.0.1`, which is the device itself. Run uvicorn with `--host 0.0.0.0`. |
+| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL. Loopback values are automatically rewritten to the Metro host on port 7860 during Expo development; use uvicorn `--host 0.0.0.0`. Set an explicit URL for a deployed backend. |
 
 `EXPO_PUBLIC_API_URL` may be empty: the client then reads `region_geojson` from Supabase PostGIS
 directly, but the first population still needs the backend/edge sync or seeded data.

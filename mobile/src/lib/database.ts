@@ -278,6 +278,13 @@ function cacheRegionFallback(collection: GeoCollection, adminUnits: AdminUnit[])
       };
     } else {
       const facility = props as unknown as Facility;
+      if (facility.osm_id) {
+        for (const [id, existing] of Object.entries(fallback.facilities)) {
+          if (existing.osm_id === facility.osm_id && id !== facility.id) {
+            delete fallback.facilities[id];
+          }
+        }
+      }
       fallback.facilities[facility.id] = {
         ...facility,
         operational_status: facility.operational_status ?? "unknown",
@@ -345,6 +352,12 @@ export function cacheRegion(collection: GeoCollection, adminUnits: AdminUnit[] =
         );
       } else {
         const facility = props as unknown as Facility;
+        if (facility.osm_id) {
+          db.runSync("DELETE FROM facilities WHERE osm_id = ? AND id <> ?", [
+            facility.osm_id,
+            facility.id,
+          ]);
+        }
         db.runSync(
           `INSERT INTO facilities (id, osm_id, name_en, name_local, type, operational_status, lat, lng,
              phone, address, beds_total, beds_available, is_camp_mode, adm1_pcode, adm2_pcode, adm3_pcode, updated_at)

@@ -1,4 +1,5 @@
 import { adminUnitsFromContext } from "./deadman";
+import { fetchOsmRegion } from "./osmFallback";
 import { boundingBox } from "./geo";
 import {
   cacheRegion,
@@ -24,22 +25,69 @@ export async function syncRegionAt(
   radiusM = 25_000,
   force = false,
 ): Promise<RegionSyncResponse> {
-  if (!isApiConfigured) return syncViaSupabase(lat, lng, radiusM, force);
+  let lastError: unknown = null;
+
+  if (isApiConfigured) {
+    try {
+      const response = await fetch(`${API_URL}/api/region/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lat, lng, radius_m: radiusM, force }),
+      });
+      if (!response.ok) throw new Error(`region_sync_${response.status}`);
+      const payload = (await response.json()) as RegionSyncResponse;
+      if (payload.geojson.features.length > 0) {
+        cacheRegion(payload.geojson, adminUnitsFromContext(payload.meta.admin));
+        return payload;
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
 
   try {
-    const response = await fetch(`${API_URL}/api/region/sync`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lat, lng, radius_m: radiusM, force }),
-    });
-    if (!response.ok) throw new Error(`region_sync_${response.status}`);
-    const payload = (await response.json()) as RegionSyncResponse;
-    cacheRegion(payload.geojson, adminUnitsFromContext(payload.meta.admin));
-    return payload;
-  } catch {
-    // API side-car down or offline: fall back to the PostGIS cache RPC.
-    return syncViaSupabase(lat, lng, radiusM, force);
+    const cached = await syncViaSupabase(lat, lng, radiusM, force);
+    if (cached.geojson.features.length > 0) return cached;
+    lastError = new Error("region_cache_empty");
+  } catch (error) {
+    if (error instanceof Error && error.message === "auth.session_expired") throw error;
+    lastError = error;
   }
+
+  // Last resort: direct Overpass, so hospitals still render without the API
+  // side-car or a populated PostGIS cache.
+  const osm = await fetchOsmRegion(lat, lng, Math.min(radiusM, 15_000));
+  if (osm) return osm;
+
+  if (lastError) throw lastError;
+  return {
+    geojson: { type: "FeatureCollection", features: [] },
+    meta: {
+      cache_hit: true,
+      source: "postgis",
+      radius_m: radiusM,
+      bounding_box: (() => {
+        const box = boundingBox(lat, lng, radiusM);
+        return {
+          min_lat: box.minLat,
+          min_lng: box.minLng,
+          max_lat: box.maxLat,
+          max_lng: box.maxLng,
+        };
+      })(),
+      admin: {
+        adm1_pcode: null,
+        adm1_name: null,
+        adm2_pcode: null,
+        adm2_name: null,
+        adm3_pcode: null,
+        adm3_name: null,
+      },
+      facility_count: 0,
+      camp_count: 0,
+      fetched_at: new Date().toISOString(),
+    },
+  };
 }
 
 async function syncViaSupabase(

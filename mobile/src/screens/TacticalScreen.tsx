@@ -58,7 +58,7 @@ export default function TacticalScreen() {
     useCallback(() => {
       if (staff) void load(location);
       void refreshLocation();
-    }, [staff, load, location, refreshLocation]),
+    }, [staff, load, location?.lat, location?.lng, refreshLocation]),
   );
 
   useEffect(() => {

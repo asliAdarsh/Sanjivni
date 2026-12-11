@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import "react-native-url-polyfill/auto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import Constants from "expo-constants";
 import { AppState } from "react-native";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -45,5 +46,18 @@ export function requireSupabase(): SupabaseClient {
   return client;
 }
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+function resolveApiUrl(raw: string): string {
+  const cleaned = raw.replace(/\/+$/, "");
+  const isLoopback = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleaned);
+  if (cleaned && !isLoopback) return cleaned;
+
+  // Expo Go/development: the phone cannot reach the PC's loopback. Reuse the
+  // Metro host and the backend's default port instead.
+  const hostUri = Constants.expoConfig?.hostUri ?? "";
+  const host = hostUri.replace(/^[a-z]+:\/\//i, "").split(/[/:]/)[0];
+  if (!host || host === "localhost" || host === "127.0.0.1") return cleaned;
+  return `http://${host}:7860`;
+}
+
+export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL ?? "");
 export const isApiConfigured = Boolean(API_URL);

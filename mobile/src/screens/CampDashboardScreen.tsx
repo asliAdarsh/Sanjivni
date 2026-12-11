@@ -122,7 +122,7 @@ export default function CampDashboardScreen() {
         await loadCamps(point?.lat ?? null, point?.lng ?? null);
         if (point) await loadFacilities(point.lat, point.lng);
       })();
-    }, [location, refreshLocation, loadCamps, loadFacilities]),
+    }, [location?.lat, location?.lng, refreshLocation, loadCamps, loadFacilities]),
   );
 
   useEffect(() => {
