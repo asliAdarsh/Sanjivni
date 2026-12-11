@@ -31,3 +31,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Expo export output
+.export-tmp/

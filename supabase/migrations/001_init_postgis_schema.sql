@@ -49,7 +49,7 @@ as $$
   select case
     when p_quantity is null or p_per_person_daily is null or p_people is null then null
     when p_per_person_daily <= 0 or p_people <= 0 then null
-    else round((p_quantity / (p_per_person_daily * p_people)) * 24.0, 1)
+    else round((((p_quantity / (p_per_person_daily * p_people)) * 24.0)::numeric), 1)::double precision
   end;
 $$;
 
@@ -206,6 +206,39 @@ create trigger camps_geom before insert or update of lat, lng on public.camps
 
 create trigger camps_touch before update on public.camps
   for each row execute function public.set_updated_at();
+
+-- Hospital-to-camp mode: toggling a facility on creates a linked medical camp
+-- (and seeds its five stock rows); toggling it off closes that camp.
+create or replace function public.sync_facility_camp()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.is_camp_mode and (tg_op = 'INSERT' or not coalesce(old.is_camp_mode, false)) then
+    if not exists (
+      select 1 from public.camps c
+      where c.facility_id = new.id and c.status <> 'closed'
+    ) then
+      insert into public.camps
+        (facility_id, name, kind, lat, lng, adm1_pcode, adm2_pcode, adm3_pcode, created_by)
+      values
+        (new.id, new.name_en, 'medical', new.lat, new.lng,
+         new.adm1_pcode, new.adm2_pcode, new.adm3_pcode, auth.uid());
+    end if;
+  elsif tg_op = 'UPDATE' and old.is_camp_mode and not new.is_camp_mode then
+    update public.camps
+       set status = 'closed'
+     where facility_id = new.id and status <> 'closed';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger facilities_camp_sync
+  after insert or update of is_camp_mode on public.facilities
+  for each row execute function public.sync_facility_camp();
 
 -- ---------------------------------------------------------------------------
 -- 5-pillar stock
@@ -672,7 +705,9 @@ security definer
 set search_path = public
 as $$
 begin
-  if auth.uid() = new.id and not public.is_staff() then
+  -- Self-service edits never change role or area, even for staff accounts.
+  -- Service-role updates have auth.uid() = null and pass through.
+  if auth.uid() is not null and auth.uid() = new.id then
     new.role := old.role;
     new.assigned_pcode := old.assigned_pcode;
   end if;
@@ -861,11 +896,9 @@ as $$
   )
   select jsonb_build_object(
     'type', 'FeatureCollection',
-    'features', coalesce(
-      (select jsonb_agg(feature) from facility_features)
-      || (select jsonb_agg(feature) from camp_features),
-      '[]'::jsonb
-    )
+    'features',
+      coalesce((select jsonb_agg(feature) from facility_features), '[]'::jsonb)
+      || coalesce((select jsonb_agg(feature) from camp_features), '[]'::jsonb)
   );
 $$;
 
@@ -1247,7 +1280,7 @@ begin
       v_contact := nullif(t.emergency_contact, '');
       v_note := format('SANJIVNI: %s has not checked in for %s minutes. Last known point recorded. Reply to check on them.',
                        coalesce(nullif(t.full_name, ''), 'A user'),
-                       round(v_elapsed)::text);
+                       round(v_elapsed::numeric)::text);
       insert into public.alert_outbox (profile_id, channel, recipient, body, dedupe_key)
       values (
         t.profile_id, 'sms', coalesce(v_contact, ''),
@@ -1265,6 +1298,7 @@ $$;
 -- Grants (Supabase roles; local harness creates the same roles)
 -- ---------------------------------------------------------------------------
 grant usage on schema public to anon, authenticated, service_role;
+grant usage on schema extensions to anon, authenticated, service_role;
 
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant select on public.camp_pillar_board to authenticated;
