@@ -46,7 +46,6 @@ export default function ExploreScreen() {
   const {
     facilities,
     camps,
-    adminUnits,
     meta,
     syncing,
     error,
@@ -229,8 +228,6 @@ export default function ExploreScreen() {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
-  const unitsAt = (level: 1 | 2 | 3) => adminUnits.filter((unit) => unit.level === level);
-
   const submitFacilityReport = async (status: OperationalStatus, note: string) => {
     if (!reportTarget || !profile) return;
     try {
@@ -331,6 +328,10 @@ export default function ExploreScreen() {
         online,
         "driving",
       );
+      if (!result) {
+        Alert.alert(t("explore.get_route"), t("explore.offline_route_missing"));
+        return;
+      }
       setRouteInfo(result);
       setRouteCoords(result.coordinates);
       setRouteMode(result.mode);
@@ -380,9 +381,8 @@ export default function ExploreScreen() {
             <View>
               <AppText variant="title">{t("explore.title")}</AppText>
               <AppText variant="caption">
-                {meta
-                  ? `${meta.cache_hit ? t("explore.cached") : t("explore.live")} · ${meta.facility_count} ${t("explore.facilities")} · ${meta.camp_count} ${t("explore.camps")}`
-                  : `${facilities.length} ${t("explore.facilities")} · ${camps.length} ${t("explore.camps")}`}
+                {meta ? `${meta.cache_hit ? t("explore.cached") : t("explore.live")} · ` : ""}
+                {facilities.length} {t("explore.facilities")} · {camps.length} {t("explore.camps")}
               </AppText>
             </View>
             <Badge
@@ -424,77 +424,6 @@ export default function ExploreScreen() {
                 : ""}
             </AppText>
           </View>
-          {adminUnits.length > 0 ? (
-            <Card className="gap-2 p-3">
-              <AppText variant="label">{t("explore.drilldown")}</AppText>
-              {([1, 2, 3] as const).map((level) => {
-                const options = unitsAt(level);
-                if (options.length === 0) return null;
-                const activePcode =
-                  level === 1 ? filter.adm1 : level === 2 ? filter.adm2 : filter.adm3;
-                const setLevel = (pcode: string | null) => {
-                  if (level === 1) setFilter({ adm1: pcode, adm2: null, adm3: null });
-                  if (level === 2) setFilter({ adm2: pcode, adm3: null });
-                  if (level === 3) setFilter({ adm3: pcode });
-                };
-                return (
-                  <View key={level} className="gap-1">
-                    <AppText variant="caption">
-                      {level === 1
-                        ? t("explore.province")
-                        : level === 2
-                          ? t("explore.district")
-                          : t("explore.municipality")}
-                    </AppText>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerClassName="gap-1.5"
-                    >
-                      <Pressable
-                        onPress={() => setLevel(null)}
-                        className={`shrink-0 rounded-pill border px-3 py-1 ${
-                          activePcode === null
-                            ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
-                            : "border-line dark:border-graphite"
-                        }`}
-                      >
-                        <AppText
-                          variant="caption"
-                          numberOfLines={1}
-                          className={activePcode === null ? "text-paper dark:text-obsidian" : ""}
-                        >
-                          {t("explore.all_areas")}
-                        </AppText>
-                      </Pressable>
-                      {options.map((unit) => {
-                        const active = activePcode === unit.pcode;
-                        return (
-                          <Pressable
-                            key={unit.pcode}
-                            onPress={() => setLevel(unit.pcode)}
-                            className={`shrink-0 rounded-pill border px-3 py-1 ${
-                              active
-                                ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
-                                : "border-line dark:border-graphite"
-                            }`}
-                          >
-                            <AppText
-                              variant="caption"
-                              numberOfLines={1}
-                              className={active ? "text-paper dark:text-obsidian" : ""}
-                            >
-                              {unit.name_en}
-                            </AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                );
-              })}
-            </Card>
-          ) : null}
           {error ? (
             <Pressable onPress={clearError}>
               <Badge tone="critical" label={t("errors.sync_failed")} className="self-start" />

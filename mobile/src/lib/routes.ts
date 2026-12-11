@@ -1,5 +1,4 @@
 import { getCachedRoute, saveCachedRoute } from "./database";
-import { bearingDegrees, haversineM } from "./geo";
 import type { LatLng } from "../types";
 
 export interface RouteResult {
@@ -95,32 +94,29 @@ function cachedRoute(from: LatLng, to: LatLng, profile: TravelProfile): RouteRes
 }
 
 /**
- * Online: OSRM + persist to expo-sqlite. Offline: cached OSRM route, else a
- * dashed direct bearing line with great-circle distance.
+ * Online: OSRM + persist to expo-sqlite. Offline: cached OSRM route only —
+ * a straight bearing line is never substituted for a real road route.
  */
 export async function getRoute(
   from: LatLng,
   to: LatLng,
   online: boolean,
   profile: TravelProfile = "driving",
-): Promise<RouteResult> {
+): Promise<RouteResult | null> {
   if (online) {
     const live = await fetchOsrmRoute(from, to, profile);
     if (live) return live;
   }
 
-  const saved = cachedRoute(from, to, profile);
-  if (saved) return saved;
+  return cachedRoute(from, to, profile);
+}
 
-  return {
-    coordinates: [
-      [from.lng, from.lat],
-      [to.lng, to.lat],
-    ],
-    distance_m: haversineM(from, to),
-    duration_s: 0,
-    mode: "direct",
-    cached: false,
-    bearing: bearingDegrees(from, to),
-  };
+/** Warm the offline cache as soon as a facility/camp detail is opened. */
+export async function prefetchRoute(
+  from: LatLng,
+  to: LatLng,
+  profile: TravelProfile = "driving",
+): Promise<void> {
+  if (cachedRoute(from, to, profile)) return;
+  await fetchOsrmRoute(from, to, profile);
 }

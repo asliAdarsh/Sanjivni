@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { Tent } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Tent } from "lucide-react-native";
 
 import { AppText } from "../components/AppText";
 import { Badge } from "../components/Badge";
@@ -67,6 +67,7 @@ export default function CampDashboardScreen() {
   const [sheltered, setSheltered] = useState("0");
   const [createOpen, setCreateOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const [deserts, setDeserts] = useState<MedicalDesert[]>([]);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<CampKind>("relief");
@@ -94,29 +95,35 @@ export default function CampDashboardScreen() {
   }, [hydrateExplore]);
 
   useEffect(() => {
-    if (board.length > 0) {
-      setDrafts(
-        PILLARS.map((pillar) => {
-          const row = board.find((item) => item.pillar === pillar);
-          return {
-            pillar,
-            quantity: row?.quantity ?? 0,
-            unit: row?.unit ?? DEFAULT_UNITS[pillar],
-            per_person_daily: row?.per_person_daily ?? null,
-            available_volunteers: row?.available_volunteers ?? 0,
-            required_volunteers: row?.required_volunteers ?? 0,
-          };
-        }),
-      );
-    }
-    if (selectedCamp) {
-      setSheltered(String(selectedCamp.sheltered_count));
-      setDetailName(selectedCamp.name);
-      setDetailCapacity(selectedCamp.capacity ? String(selectedCamp.capacity) : "");
-      setDetailContact(selectedCamp.contact_phone ?? "");
-      setDetailNotes(selectedCamp.notes ?? "");
-    }
-  }, [board, selectedCamp]);
+    if (board.length === 0) return;
+    setDrafts(
+      PILLARS.map((pillar) => {
+        const row = board.find((item) => item.pillar === pillar);
+        return {
+          pillar,
+          quantity: row?.quantity ?? 0,
+          unit: row?.unit ?? DEFAULT_UNITS[pillar],
+          per_person_daily: row?.per_person_daily ?? null,
+          available_volunteers: row?.available_volunteers ?? 0,
+          required_volunteers: row?.required_volunteers ?? 0,
+        };
+      }),
+    );
+  }, [board]);
+
+  useEffect(() => {
+    if (!selectedCamp) return;
+    setDetailsOpen(true);
+    setSheltered(String(selectedCamp.sheltered_count));
+    setDetailName(selectedCamp.name);
+    setDetailCapacity(selectedCamp.capacity ? String(selectedCamp.capacity) : "");
+    setDetailContact(selectedCamp.contact_phone ?? "");
+    setDetailNotes(selectedCamp.notes ?? "");
+  }, [selectedCamp?.id]);
+
+  useEffect(() => {
+    if (selectedCamp) setSheltered(String(selectedCamp.sheltered_count));
+  }, [selectedCamp?.sheltered_count]);
 
   useFocusEffect(
     useCallback(() => {
@@ -208,6 +215,8 @@ export default function CampDashboardScreen() {
     if (ok) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(t("camp.dashboard"), t("camp.supply_saved"));
+    } else {
+      Alert.alert(t("camp.dashboard"), t("errors.generic"));
     }
   };
 
@@ -300,40 +309,60 @@ export default function CampDashboardScreen() {
 
       {error ? <Badge tone="critical" label={error} className="self-start" /> : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+      <SectionTitle title={t("camp.select_camp")} />
+      <View className="gap-2">
         {camps.map((camp) => {
           const active = camp.id === selectedId;
+          const expanded = active && detailsOpen;
           return (
             <Pressable
               key={camp.id}
-              onPress={() => select(camp.id)}
-              className={`min-w-[140px] rounded-xl border px-3 py-2 ${
+              onPress={() => {
+                if (active) {
+                  setDetailsOpen((value) => !value);
+                } else {
+                  select(camp.id);
+                  setDetailsOpen(true);
+                }
+              }}
+              className={`rounded-xl border px-3 py-3 ${
                 active
-                  ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
+                  ? "border-ink bg-ash dark:border-chalk dark:bg-graphite"
                   : "border-line bg-paper dark:border-graphite dark:bg-charcoal"
               }`}
             >
-              <AppText
-                variant="caption"
-                numberOfLines={1}
-                className={active ? "font-semibold text-paper dark:text-obsidian" : "font-semibold"}
-              >
-                {camp.name}
-              </AppText>
-              <AppText variant="caption" className={active ? "text-paper/70 dark:text-obsidian/70" : ""}>
-                {t(`campKinds.${camp.kind}`)} · {camp.sheltered_count}
-              </AppText>
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="flex-1 gap-0.5">
+                  <AppText variant="heading" className="text-[14px]" numberOfLines={1}>
+                    {camp.name}
+                  </AppText>
+                  <AppText variant="caption">
+                    {t(`campKinds.${camp.kind}`)} · {t("camp.sheltered")} {camp.sheltered_count}
+                    {camp.capacity ? ` / ${camp.capacity}` : ""}
+                  </AppText>
+                </View>
+                <View className="flex-row items-center gap-2">
+                  <Badge tone={camp.status} label={t(`status.${camp.status}`)} />
+                  {active ? (
+                    expanded ? <ChevronUp size={16} color="#71717A" /> : <ChevronDown size={16} color="#71717A" />
+                  ) : (
+                    <ChevronDown size={16} color="#A1A1AA" />
+                  )}
+                </View>
+              </View>
             </Pressable>
           );
         })}
         {camps.length === 0 ? (
-          <Card className="w-full">
-            <AppText variant="caption">{loading ? t("common.loading") : t("camp.no_camp_assigned")}</AppText>
+          <Card>
+            <AppText variant="caption">
+              {loading ? t("common.loading") : t("camp.no_camp_assigned")}
+            </AppText>
           </Card>
         ) : null}
-      </ScrollView>
+      </View>
 
-      {selectedCamp ? (
+      {selectedCamp && detailsOpen ? (
         <>
           <SectionTitle title={t("camp.details")} />
           <Card className="gap-3">
@@ -348,7 +377,16 @@ export default function CampDashboardScreen() {
                   </AppText>
                 </View>
               </View>
-              {!canManage ? <Badge tone="neutral" label={t("camp.area_locked")} /> : null}
+              <View className="items-end gap-1">
+                {!canManage ? <Badge tone="neutral" label={t("camp.area_locked")} /> : null}
+                <Pressable
+                  onPress={() => setDetailsOpen(false)}
+                  accessibilityLabel={t("common.close")}
+                  className="p-1"
+                >
+                  <ChevronUp size={17} color="#71717A" />
+                </Pressable>
+              </View>
             </View>
             <View className="flex-row gap-2">
               <TextField

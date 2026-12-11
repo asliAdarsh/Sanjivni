@@ -55,6 +55,7 @@
     "experiments": {
       "typedRoutes": false,
       "tsconfigPaths": true
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }

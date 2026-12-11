@@ -137,7 +137,9 @@
     "route_live": "Live OSRM",
     "services": "Services",
     "clear_route": "Clear route",
-    "no_phone": "No phone number is listed for this place."
+    "no_phone": "No phone number is listed for this place.",
+    "locate_me": "Locate me",
+    "offline_route_missing": "No OSRM route is saved for this place. Go online once and open Get Route to cache it."
   },
   "survival": {
     "title": "Survival",
@@ -170,7 +172,8 @@
     "warm_gear_no": "Not packed",
     "people": "People in your group",
     "planning": "Planning",
-    "compute": "Recalculate"
+    "compute": "Recalculate",
+    "battery_auto": "Battery % is updated automatically from this device."
   },
   "deadman": {
     "title": "Safety timer",

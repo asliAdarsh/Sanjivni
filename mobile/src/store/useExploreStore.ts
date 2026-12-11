@@ -1,15 +1,13 @@
 import { create } from "zustand";
 
-import { adminUnitsFromContext } from "../lib/deadman";
-import { cacheCamps, getAdminUnits } from "../lib/database";
+import { cacheCamps } from "../lib/database";
 import {
-  fetchAdminUnitsFromServer,
   fetchNearbyCamps,
   loadCachedRegion,
   searchFacilities,
   syncRegionAt,
 } from "../lib/region";
-import type { AdminUnit, Camp, Facility, RegionMeta, RegionSyncResponse } from "../types";
+import type { Camp, Facility, RegionMeta, RegionSyncResponse } from "../types";
 
 export interface AdminFilter {
   adm1: string | null;
@@ -20,7 +18,6 @@ export interface AdminFilter {
 interface ExploreState {
   facilities: Facility[];
   camps: Camp[];
-  adminUnits: AdminUnit[];
   meta: RegionMeta | null;
   searchResults: Facility[] | null;
   filter: AdminFilter;
@@ -39,7 +36,6 @@ interface ExploreState {
 export const useExploreStore = create<ExploreState>((set, get) => ({
   facilities: [],
   camps: [],
-  adminUnits: [],
   meta: null,
   searchResults: null,
   filter: { adm1: null, adm2: null, adm3: null },
@@ -53,7 +49,6 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
     set({
       facilities: cached.facilities,
       camps: cached.camps,
-      adminUnits: getAdminUnits(),
       loaded: true,
     });
   },
@@ -69,11 +64,6 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         error: null,
       });
       get().hydrate();
-      const hierarchy = adminUnitsFromContext(result.meta.admin);
-      const allUnits = await fetchAdminUnitsFromServer();
-      const merged = new Map(allUnits.map((unit) => [unit.pcode, unit]));
-      for (const unit of hierarchy) merged.set(unit.pcode, unit);
-      set({ adminUnits: [...merged.values()].sort((a, b) => a.level - b.level) });
       await get().syncCamps(lat, lng);
       return result;
     } catch (error) {

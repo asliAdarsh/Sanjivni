@@ -100,8 +100,6 @@ const MAP_HTML = `<!DOCTYPE html>
       map.setMaxZoom(19);
       map.setMinZoom(3);
       map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
-      map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-      map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
       var meElement = document.createElement('div');
       meElement.className = 'sanjivni-me';
@@ -115,6 +113,14 @@ const MAP_HTML = `<!DOCTYPE html>
       window.__sanjivniHeading = function (value) {
         state.heading = Number(value) || 0;
         meMarker.setRotation(state.heading);
+      };
+
+      window.__sanjivniLocate = function () {
+        map.flyTo({
+          center: state.center,
+          zoom: Math.max(map.getZoom(), 14),
+          duration: 700
+        });
       };
 
       window.__sanjivniCenter = function (lng, lat) {

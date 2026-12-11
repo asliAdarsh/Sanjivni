@@ -1,24 +1,31 @@
-import { Activity } from "lucide-react-native";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 
 import { AppText } from "./AppText";
 
-export function SanjivniLogo({ compact = false }: { compact?: boolean }) {
+export function SanjivniLogo({
+  size = 28,
+  showText = true,
+}: {
+  size?: number;
+  showText?: boolean;
+}) {
   return (
-    <View
-      accessibilityLabel="Sanjivni"
-      className="flex-row items-center gap-2"
-      style={{ height: 32 }}
-    >
+    <View accessibilityLabel="Sanjivni" className="flex-row items-center gap-2">
       <View
-        className="items-center justify-center rounded-lg bg-crimson"
-        style={{ width: compact ? 24 : 28, height: compact ? 24 : 28 }}
+        className="overflow-hidden bg-white"
+        style={{ width: size, height: size, borderRadius: Math.max(6, size / 5) }}
       >
-        <Activity size={compact ? 14 : 17} color="#FFFFFF" strokeWidth={2.6} />
+        <Image
+          source={require("../../assets/logo.jpeg")}
+          style={{ width: size, height: size }}
+          resizeMode="contain"
+        />
       </View>
-      <AppText variant="heading" className="text-[16px] tracking-tight">
-        Sanjivni
-      </AppText>
+      {showText ? (
+        <AppText variant="heading" className="text-[16px] tracking-tight">
+          Sanjivni
+        </AppText>
+      ) : null}
     </View>
   );
 }

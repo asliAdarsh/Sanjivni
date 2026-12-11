@@ -18,6 +18,7 @@ import { TextField } from "../components/TextField";
 import { ToggleRow } from "../components/ToggleRow";
 import { formatDuration } from "../lib/geo";
 import { translateError } from "../lib/i18nError";
+import { useBatteryLevel } from "../hooks/useBatteryLevel";
 import { openEmergencyDialer, fetchMyActiveSos, cancelMySos, submitSos } from "../lib/sos";
 import { useDeadmanStore } from "../store/useDeadmanStore";
 import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
@@ -32,6 +33,7 @@ const SOS_KINDS: SosKind[] = ["medical", "trapped", "lost", "supply", "other"];
 export default function SurvivalScreen() {
   const { t } = useTranslation();
   const location = useEffectiveLocation();
+  const batteryLevel = useBatteryLevel();
   const refreshLocation = useLocationStore((state) => state.refreshOnce);
   const supplies = useSurvivalStore();
   const profile = useAuthStore((state) => state.profile);
@@ -89,6 +91,18 @@ export default function SurvivalScreen() {
     supplies.people,
     supplies.warm_gear,
   ]);
+
+  useEffect(() => {
+    if (batteryLevel === null) return;
+    setForm((current) =>
+      current.battery === String(batteryLevel)
+        ? current
+        : { ...current, battery: String(batteryLevel) },
+    );
+    if (supplies.battery_pct !== batteryLevel) {
+      supplies.update({ battery_pct: batteryLevel });
+    }
+  }, [batteryLevel, supplies]);
 
   const saveSupplies = () => {
     supplies.update({
@@ -251,6 +265,7 @@ export default function SurvivalScreen() {
           value={warmGear}
           onChange={setWarmGear}
         />
+        <AppText variant="caption">{t("survival.battery_auto")}</AppText>
         <Button title={t("survival.save")} onPress={saveSupplies} />
       </Card>
 
