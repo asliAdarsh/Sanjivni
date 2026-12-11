@@ -53,3 +53,9 @@ select public.region_geojson(26.79, 75.79, 26.92, 75.86, true);
 ```
 
 Then sign up in the app: the `on_auth_user_created` trigger should create the profile row.
+
+## One-paste option
+
+`supabase/apply_all.sql` is the three migrations concatenated. On a brand-new project, paste that
+single file into the SQL editor. Run it **once**: a second run fails on `type "user_role" already
+exists` (the schema is already there).

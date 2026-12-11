@@ -5,7 +5,13 @@
 do $ext$
 begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
-    execute 'create extension if not exists pg_cron';
+    begin
+      execute 'create extension if not exists pg_cron';
+    exception when others then
+      raise notice 'pg_cron could not be enabled (%); use the FastAPI scheduler', sqlerrm;
+    end;
+  else
+    raise notice 'pg_cron is not available; use the FastAPI scheduler';
   end if;
 end
 $ext$;

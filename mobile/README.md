@@ -59,4 +59,4 @@ src/hooks/           passive dead-man watcher, realtime SOS, auto sync, rolling 
 | --- | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | yes | publishable key |
-| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL |
+| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL. Use `http://10.0.2.2:7860` on an Android emulator or `http://<PC-LAN-IP>:7860` on a phone — never `127.0.0.1`, which is the device itself. Run uvicorn with `--host 0.0.0.0`. |
