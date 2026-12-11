@@ -13,7 +13,6 @@ import MapCanvas from "../components/MapCanvas";
 import { Screen } from "../components/Screen";
 import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
-import { isExpoGo } from "../lib/environment";
 import { formatDistance, haversineM } from "../lib/geo";
 import { openDirectCall } from "../lib/sos";
 import { requireSupabase } from "../lib/supabase";
@@ -22,7 +21,6 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useExploreStore } from "../store/useExploreStore";
 import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
 import { useNetworkStore } from "../store/useNetworkStore";
-import { useOfflineMapStore } from "../store/useOfflineMapStore";
 import { useSettingsStore } from "../store/useSettingsStore";
 import type { Camp, Facility, OperationalStatus } from "../types";
 
@@ -60,19 +58,11 @@ export default function ExploreScreen() {
   const [selectedCamp, setSelectedCamp] = useState<Camp | null>(null);
   const [searchText, setSearchText] = useState(query);
   const [reportTarget, setReportTarget] = useState<Facility | null>(null);
-  const offlineEntries = useOfflineMapStore((state) => state.entries);
-  const offlineBytes = useOfflineMapStore((state) => state.totalBytes);
-  const offlineDownloading = useOfflineMapStore((state) => state.downloading);
-  const offlinePercentage = useOfflineMapStore((state) => state.percentage);
-  const refreshOffline = useOfflineMapStore((state) => state.refresh);
-  const downloadOffline = useOfflineMapStore((state) => state.download);
-  const clearOffline = useOfflineMapStore((state) => state.clear);
 
   useEffect(() => {
     hydrate();
     void startLocation();
-    void refreshOffline();
-  }, [hydrate, startLocation, refreshOffline]);
+  }, [hydrate, startLocation]);
 
   useFocusEffect(
     useCallback(() => {
@@ -276,45 +266,17 @@ export default function ExploreScreen() {
         </View>
 
         <View className="px-4">
-          <Card className="gap-2 p-3">
+          <Card className="gap-1 p-3">
             <View className="flex-row items-center justify-between">
-              <AppText variant="label">{t("explore.offline_map")}</AppText>
-              <AppText variant="caption">
-                {(offlineBytes / (1024 * 1024)).toFixed(1)} MB · {offlineEntries.length} {t("explore.tile_pack")}
-              </AppText>
-            </View>
-            {isExpoGo ? (
-              <AppText variant="caption">{t("explore.preview_hint")}</AppText>
-            ) : null}
-            {offlineDownloading ? (
-              <View className="gap-1">
-                <AppText variant="caption">{t("explore.downloading")} {Math.round(offlinePercentage)}%</AppText>
-                <View className="h-1 overflow-hidden rounded-full bg-ash dark:bg-graphite">
-                  <View
-                    className="h-full bg-emerald"
-                    style={{ width: `${Math.max(2, offlinePercentage)}%` }}
-                  />
-                </View>
-              </View>
-            ) : null}
-            <View className="flex-row gap-2">
-              <Button
-                className="flex-1"
-                compact
-                variant="ghost"
-                title={isExpoGo ? t("explore.offline_unavailable") : t("explore.download_area")}
-                onPress={() => void downloadOffline({ lat: center.lat, lng: center.lng }, scheme)}
-                disabled={offlineDownloading || isExpoGo}
-              />
-              <Button
-                className="flex-1"
-                compact
-                variant="subtle"
-                title={t("explore.clear_cache")}
-                onPress={() => void clearOffline()}
-                disabled={offlineEntries.length === 0 || isExpoGo}
+              <AppText variant="label">{t("explore.map_data")}</AppText>
+              <Badge
+                tone={online ? "stable" : "low"}
+                label={online ? t("explore.live_stream") : t("explore.cached")}
               />
             </View>
+            <AppText variant="caption">
+              {t("explore.map_cache_hint", { count: facilities.length + camps.length })}
+            </AppText>
           </Card>
         </View>
 

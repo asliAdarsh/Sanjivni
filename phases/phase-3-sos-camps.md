@@ -46,7 +46,7 @@ medical camp, and toggling a hospital back off closes it without deleting histor
 ## Realtime dispatch
 
 `useRealtimeSOS` subscribes to `sos_beacons` INSERT/UPDATE. New active beacons trigger the global
-`GlobalSOSAlert`: expo-av looping siren, expo-haptics vibration, modal with distance, supply
+`GlobalSOSAlert`: expo-audio looping siren, expo-haptics vibration, modal with distance, supply
 snapshot, acknowledge, resolve and direct call. RLS lets staff see all beacons; civilians see only
 their own. The tactical map draws beacons and road blocks, and the OSRM route endpoint detours
 around hazards with perpendicular waypoints (+350 m clearance).

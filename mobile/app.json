@@ -6,7 +6,6 @@
     "scheme": "sanjivni",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -51,8 +50,7 @@
           "cameraPermission": "Sanjivni scans volunteer QR badges for camp check-in."
         }
       ],
-      "expo-localization",
-      "@maplibre/maplibre-react-native"
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": false,

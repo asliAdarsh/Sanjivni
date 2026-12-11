@@ -56,13 +56,13 @@ Free-tier notes:
 cd mobile
 npm install
 cp .env.example .env      # Supabase URL/anon key, API URL
-npx expo prebuild          # writes android/ ios/ with the MapLibre plugin
-npx expo run:android       # development build (MapLibre + expo-av need native code)
+npm run start             # Expo Go SDK 58
 ```
 
-Expo Go is **not** supported: `@maplibre/maplibre-react-native`, background location and expo-av
-require a development build. `.env` values are inlined by Expo; never put the service role key in
-the mobile app.
+Expo Go is the primary target: auth, SQLite, camera, audio and the WebView-based MapLibre GL JS
+map all run there. Basemap tiles need internet. Background location/geofencing do not run in Expo
+Go; `npx expo run:android` produces a native build for that. `.env` values are inlined by Expo;
+never put the service role key in the mobile app.
 
 Permissions declared: foreground/background location, foreground service, activity recognition,
 camera. iOS background modes `location` and `fetch`.
@@ -81,17 +81,14 @@ npm run export:android
   `SMS_WEBHOOK_URL`, they are marked `skipped`; the T+30 beacon is independent and still fires.
 - **Dead-Man**: pg_cron and APScheduler are both safe to run; `SKIP LOCKED` avoids double beacons.
   If pg_cron is unavailable, keep the FastAPI instance warm so APScheduler can escalate.
-- **Offline map budget**: hard cap 150 MB enforced by LRU registry; downloading a new bubble evicts
-  the least-recently-used pack first.
+- **Map availability**: MapLibre GL JS is loaded from `unpkg.com`; the fallback coordinate plot
+  keeps cached facilities visible if the CDN or tiles are unreachable.
 - **Demo**: use Profile → Presentation mode to pin both devices to Poornima/Jaipur Junction.
 
 ## 5. Known constraints
 
-- The 150 MB tile budget is shared by light and dark style packs; switching theme offline
-  downloads the other style when online, otherwise MapLibre uses the existing pack/ambient cache.
-- Only the 25 km bubble is downloaded automatically. Route-corridor packs are not downloaded because
-  the product has no expedition route planner; arming the Dead-Man timer downloads the bubble at the
-  current position.
+- Offline vector tile packs are not available in Expo Go. Facility/camp/beacon rows are cached in
+  SQLite, but the basemap itself requires network (or a future native build).
 - pcode hierarchy depends on Nominatim search results. If a boundary cannot be resolved, a stable
   slug pcode is used; pcodes are still keys, never names. Import official pcode datasets into
   `admin_units` if a government source is available.

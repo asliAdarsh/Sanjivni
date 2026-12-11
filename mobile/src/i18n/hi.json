@@ -109,7 +109,11 @@
     "distance": "दूरी",
     "explore.preview_mode": "Expo Go पूर्वावलोकन",
     "explore.preview_hint": "स्थान कैश डेटा से दिखाए गए हैं। वेक्टर नक्शा टाइल्स और ऑफ़लाइन पैक के लिए डेवलपमेंट बिल्ड आवश्यक है।",
-    "explore.offline_unavailable": "ऑफ़लाइन टाइल्स के लिए डेवलपमेंट बिल्ड आवश्यक है।"
+    "explore.offline_unavailable": "ऑफ़लाइन टाइल्स के लिए डेवलपमेंट बिल्ड आवश्यक है।",
+    "explore.map_data": "नक्शा डेटा",
+    "explore.live_stream": "OpenFreeMap लाइव",
+    "explore.map_cache_hint": "मार्कर डिवाइस के SQLite कैश ({{count}} पंक्तियाँ) से आते हैं। बेसमैप टाइल्स OpenFreeMap से स्ट्रीम होती हैं; Expo Go ऑफ़लाइन टाइल पैक नहीं रख सकता।",
+    "explore.map_fallback": "नक्शा उपलब्ध नहीं — कैश किए निर्देशांक"
   },
   "survival": {
     "title": "उत्तरजीविता",

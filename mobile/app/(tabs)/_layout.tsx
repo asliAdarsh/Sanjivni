@@ -9,7 +9,6 @@ import { HeaderToggles } from "../../src/components/HeaderToggles";
 import { useDeadmanWatcher } from "../../src/hooks/useDeadmanWatcher";
 import { useAutoRegionSync, useNetworkFlush } from "../../src/hooks/useAutoSync";
 import { useRealtimeSOS } from "../../src/hooks/useRealtimeSOS";
-import { useRollingOfflineMap } from "../../src/hooks/useRollingOfflineMap";
 import { useAuthStore, isStaffRole } from "../../src/store/useAuthStore";
 import { useExploreStore } from "../../src/store/useExploreStore";
 import { useEffectiveLocation, useLocationStore } from "../../src/store/useLocationStore";
@@ -28,7 +27,6 @@ export default function TabsLayout() {
   useNetworkFlush();
   useAutoRegionSync(location);
   useRealtimeSOS(location, staff);
-  useRollingOfflineMap();
 
   useEffect(() => {
     void startLocation();

@@ -2,7 +2,7 @@
 
 Offline-first, real-time geospatial disaster response, survival and healthcare logistics platform.
 
-- **Mobile**: React Native + Expo (development build), Expo Router, NativeWind, MapLibre, expo-sqlite, Zustand.
+- **Mobile**: React Native + Expo SDK 58 (Expo Go compatible), Expo Router, NativeWind, MapLibre GL JS in a WebView, expo-sqlite, Zustand.
 - **Data / Realtime / Auth**: Supabase (PostgreSQL + PostGIS, RLS, Realtime).
 - **Compute**: FastAPI (Hugging Face Spaces / Koyeb / Render) **or** Supabase Edge Functions + pg_cron.
 
@@ -44,12 +44,13 @@ Health: `GET /health`. Region sync: `POST /api/region/sync`.
 cd mobile
 npm install
 cp .env.example .env      # EXPO_PUBLIC_SUPABASE_URL / ANON_KEY / API_URL
-npx expo run:android      # development build (MapLibre needs native code)
-npx expo start --go       # Expo Go preview (SDK 54 Go app; coordinate plot instead of MapLibre)
+npm run start             # Expo Go (SDK 58); scan the QR code
 ```
 
-Expo Go preview limitations: no vector map tiles/offline packs, no background location/geofence.
-The full app (MapLibre, background Dead-Man checks, offline packs) requires a development build.
+The map is MapLibre GL JS inside `react-native-webview` (OpenFreeMap light/dark styles), fed by
+the SQLite facility cache. Expo Go limitations: basemap tiles need internet, and background
+location/geofencing do not run. Use `npm run android` for a native build if background Dead-Man
+GPS is required. See `mobile/README.md`.
 
 ## Environment
 
@@ -76,7 +77,7 @@ seeding/burn-rate, hospital-to-camp, SOS dispatch and T+15/T+30 dead-man escalat
 ## Docs
 
 - `phases/phase-1-db-auth.md` — schema, RLS, auth trigger, auth flow
-- `phases/phase-2-offline-maps.md` — region sync, SQLite cache, MapLibre packs, LRU
+- `phases/phase-2-offline-maps.md` — region sync, SQLite cache, WebView/MapLibre GL JS map
 - `phases/phase-3-sos-camps.md` — dead-man escalation, SOS queue, 5-pillar board, dispatch
 - `phases/phase-4-deploy.md` — deployment, envs, operations
 - `mobile/README.md` — client architecture and dev-build commands

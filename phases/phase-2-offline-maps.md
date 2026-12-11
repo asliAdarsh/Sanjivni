@@ -38,19 +38,24 @@ The edge function implements the same contract without the FastAPI service.
   it reads `region_geojson`/`admin_context` directly from PostGIS, so a Supabase-only deploy
   still works.
 
-## Rolling safety bubble (MapLibre)
+## Interactive map (MapLibre GL JS in a WebView)
 
-`offlineManager.createPack` from `@maplibre/maplibre-react-native` v11:
+Expo SDK 58 / Expo Go cannot load the MapLibre native SDK, so the map moved into
+`react-native-webview`:
 
-- One vector pack per theme style (`liberty` light, `dark` dark), zooms 8–14, 25 km bbox.
-- Registry (`AsyncStorage`) tracks style, centre, createdAt, lastUsedAt and bytes.
-- Cap 150 MB: oldest `lastUsedAt` packs are deleted until the new 20 MB reservation fits.
-- Packs within 8 km of the same style are reused; automatic download triggers on first fix and
-  then every ~8 km of movement. Explore exposes storage usage, live %, manual download and clear.
-- Theme switch downloads the matching style; the previous style remains until LRU eviction.
-- Expo Go (`Constants.executionEnvironment === StoreClient`) renders `MapCanvasFallback`, a
-  coordinate plot from cached rows, and disables pack downloads/background tasks; no MapLibre
-  module is evaluated in that sandbox.
+- `MapWebView` loads MapLibre GL JS 4.7.1 + CSS from `unpkg.com` inside a self-contained HTML page.
+- Styles: OpenFreeMap `positron` (light) and `dark`; `map.setStyle` switches theme without remount.
+- React Native injects a compact payload with `injectJavaScript`:
+  facilities, camps, SOS beacons, hazards, OSRM route and the effective user centre.
+- Sources/layers: colour-coded facility circles, larger camp circles, pulsing SOS rings,
+  amber hazard radii, a crimson route line and a white-ringed user marker.
+- Taps on facility/camp layers post `{type:'select',kind,id}` through
+  `window.ReactNativeWebView.postMessage`; RN resolves the row and opens its sheet.
+- Data comes from `expo-sqlite` (`facilities`/`camps`), so markers work from the offline cache.
+  Basemap tiles stream from OpenFreeMap and need connectivity; if MapLibre or the style fails,
+  `MapCanvasFallback` plots cached coordinates on a grid with a retry button.
+- No tile packs are stored: Expo Go has no native offline tile API. The 150 MB LRU pack manager
+  from the SDK 54 build was removed with `@maplibre/maplibre-react-native`.
 
 ## Admin drill-down
 
@@ -70,5 +75,8 @@ override. Presets: Poornima University (26.7677, 75.8504) and Jaipur Junction (2
 - Nominatim live: `Rajasthan (osm:R1942920)` → `Jaipur (osm:R1950062)` → `Jaipur Municipal
   Corporation (osm:R7923743)`; local Hindi names from `namedetails`.
 - OSRM live: Poornima → Jaipur Junction, 20.7 km route; hazard avoidance unit-tested with shapely.
-- `npx tsc --noEmit` passes and `npx expo export --platform android` bundles 4 111 modules.
+- `npx tsc --noEmit`, `npx expo-doctor` (20/20) and `npx expo export --platform android` pass on SDK 58.
+- WebView map harness in Chrome against the live OpenFreeMap styles: all seven custom layers
+  present in light and dark, SOS pulse animating, facility click emitted
+  `{type:'select',kind:'facility',id:'f1'}`, no console errors.
 - Region cache miss/hit and `upsert_region` were exercised against PostGIS in Phase 1 checks.

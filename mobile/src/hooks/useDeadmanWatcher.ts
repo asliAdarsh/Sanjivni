@@ -1,11 +1,12 @@
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { Pedometer } from "expo-sensors";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
+import { useAuthStore } from "../store/useAuthStore";
 import { useDeadmanStore, nearestShelter } from "../store/useDeadmanStore";
 import { useEffectiveLocation } from "../store/useLocationStore";
-import { useAuthStore } from "../store/useAuthStore";
 
 /**
  * Foreground safety-timer watcher:
@@ -13,25 +14,6 @@ import { useAuthStore } from "../store/useAuthStore";
  * - Shelter zones pause escalation.
  * - T+0 local siren/vibration; T+15/T+30 are server-side (pg_cron / FastAPI).
  */
-interface SoundLike {
-  playAsync(): Promise<unknown>;
-  stopAsync(): Promise<unknown>;
-  unloadAsync(): Promise<unknown>;
-}
-
-interface AudioModule {
-  setAudioModeAsync(mode: Record<string, unknown>): Promise<void>;
-  Sound: {
-    createAsync(source: number, options: Record<string, unknown>): Promise<{ sound: SoundLike }>;
-  };
-}
-
-/** Lazy require keeps Expo Go alive even if the legacy expo-av module is absent. */
-function loadAudio(): AudioModule {
-  const module = require("expo-av") as { Audio: AudioModule };
-  return module.Audio;
-}
-
 export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
   const profile = useAuthStore((state) => state.profile);
   const timer = useDeadmanStore((state) => state.timer);
@@ -41,8 +23,8 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
   const refresh = useDeadmanStore((state) => state.refresh);
   const location = useEffectiveLocation();
   const [level, setLevel] = useState<0 | 1 | 2 | 3>(0);
-  const soundRef = useRef<SoundLike | null>(null);
   const lastUnlockCheckin = useRef(0);
+  const player = useAudioPlayer(require("../../assets/siren.wav"));
 
   useEffect(() => {
     if (profile) void refresh();
@@ -104,23 +86,30 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
     tick();
     const interval = setInterval(tick, 30_000);
     return () => clearInterval(interval);
-  }, [timer?.armed, timer?.paused_until, timer?.last_reset_at, timer?.interval_minutes, timer?.grace_minutes, location, alarmLevel, pause]);
+  }, [
+    timer?.armed,
+    timer?.paused_until,
+    timer?.last_reset_at,
+    timer?.interval_minutes,
+    timer?.grace_minutes,
+    location,
+    alarmLevel,
+    pause,
+  ]);
 
   useEffect(() => {
     let hapticTimer: ReturnType<typeof setInterval> | undefined;
 
     const startAlarm = async () => {
       try {
-        if (!soundRef.current) {
-          const audio = loadAudio();
-          await audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: false });
-          const { sound } = await audio.Sound.createAsync(require("../../assets/siren.wav"), {
-            isLooping: true,
-            volume: 0.7,
-          });
-          soundRef.current = sound;
-        }
-        await soundRef.current.playAsync();
+        await setAudioModeAsync({
+          playsInSilentMode: true,
+          interruptionMode: "duckOthers",
+        });
+        player.loop = true;
+        player.volume = 0.7;
+        player.play();
+        void player.seekTo(0).catch(() => undefined);
       } catch {
         // Haptics still fire if audio is unavailable.
       }
@@ -133,10 +122,11 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
     const stopAlarm = async () => {
       clearInterval(hapticTimer);
       hapticTimer = undefined;
+      player.pause();
       try {
-        await soundRef.current?.stopAsync();
+        await player.seekTo(0);
       } catch {
-        // ignore
+        // Player may not be loaded yet.
       }
     };
 
@@ -145,16 +135,9 @@ export function useDeadmanWatcher(): { level: 0 | 1 | 2 | 3 } {
 
     return () => {
       clearInterval(hapticTimer);
+      player.pause();
     };
-  }, [level, timer?.armed]);
-
-  useEffect(
-    () => () => {
-      void soundRef.current?.unloadAsync();
-      soundRef.current = null;
-    },
-    [],
-  );
+  }, [level, timer?.armed, player]);
 
   return { level };
 }

@@ -109,7 +109,11 @@
     "distance": "Distance",
     "explore.preview_mode": "Expo Go preview",
     "explore.preview_hint": "Locations plotted from cached data. Vector map tiles and offline packs need a development build.",
-    "explore.offline_unavailable": "Offline tiles require a development build."
+    "explore.offline_unavailable": "Offline tiles require a development build.",
+    "explore.map_data": "Map data",
+    "explore.live_stream": "OpenFreeMap live",
+    "explore.map_cache_hint": "Markers come from the on-device SQLite cache ({{count}} rows). Basemap tiles stream from OpenFreeMap; Expo Go cannot store tile packs offline.",
+    "explore.map_fallback": "Map unavailable — cached coordinates"
   },
   "survival": {
     "title": "Survival",

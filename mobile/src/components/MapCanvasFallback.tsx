@@ -179,7 +179,7 @@ export default function MapCanvasFallback({
       ) : null}
 
       <View className="absolute left-2 top-2">
-        <Badge tone="low" label={t("explore.preview_mode")} />
+        <Badge tone="low" label={t("explore.map_fallback")} />
       </View>
 
       {empty ? (
