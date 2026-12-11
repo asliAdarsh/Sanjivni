@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Sanjivni",
+    "slug": "sanjivni",
+    "version": "1.0.0",
+    "scheme": "sanjivni",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sanjivni.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Sanjivni shows nearby hospitals, camps and SOS range.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Sanjivni keeps your Dead-Man safety timer alive while you hike.",
+        "NSMotionUsageDescription": "Step detection passively resets your Dead-Man safety timer.",
+        "NSCameraUsageDescription": "Scan volunteer QR badges to check them into a camp.",
+        "UIBackgroundModes": [
+          "location",
+          "fetch"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.sanjivni.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "ACTIVITY_RECOGNITION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Sanjivni keeps your Dead-Man safety timer alive while you hike.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Sanjivni scans volunteer QR badges for camp check-in."
+        }
+      ],
+      "expo-localization",
+      "@maplibre/maplibre-react-native"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "tsconfigPaths": true
+    }
+  }
+}
