@@ -9,6 +9,7 @@ export interface MapCanvasProps {
   beacons?: SosBeacon[];
   hazards?: RoadBlock[];
   route?: Array<[number, number]>;
+  routeMode?: "road" | "direct";
   onSelectFacility?: (facility: Facility) => void;
   onSelectCamp?: (camp: Camp) => void;
 }

@@ -11,6 +11,7 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { ScreenScroll, SectionTitle } from "../components/Screen";
+import { ChipScroller } from "../components/ChipScroller";
 import { Segmented } from "../components/Segmented";
 import { SOSButton } from "../components/SOSButton";
 import { TextField } from "../components/TextField";
@@ -325,7 +326,7 @@ export default function SurvivalScreen() {
         <SOSButton onPress={() => void sendSos()} loading={sending} />
         <View className="w-full gap-1.5">
           <AppText variant="label">{t("sos.kind")}</AppText>
-          <Segmented
+          <ChipScroller
             value={sosKind}
             onChange={setSosKind}
             options={SOS_KINDS.map((kind) => ({ value: kind, label: t(`sosKind.${kind}`) }))}

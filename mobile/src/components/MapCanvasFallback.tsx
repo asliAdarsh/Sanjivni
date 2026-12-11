@@ -31,6 +31,7 @@ export default function MapCanvasFallback({
   beacons = [],
   hazards = [],
   route,
+  routeMode = "road",
   onSelectFacility,
   onSelectCamp,
 }: MapCanvasProps) {
@@ -104,7 +105,13 @@ export default function MapCanvasFallback({
 
       {routePoints ? (
         <Svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }}>
-          <Polyline points={routePoints} fill="none" stroke="#DC2626" strokeWidth={3} />
+          <Polyline
+            points={routePoints}
+            fill="none"
+            stroke="#DC2626"
+            strokeWidth={3}
+            strokeDasharray={routeMode === "direct" ? "4,4" : undefined}
+          />
         </Svg>
       ) : null}
 

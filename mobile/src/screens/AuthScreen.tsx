@@ -32,6 +32,7 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
   const signUp = useAuthStore((state) => state.signUp);
   const busy = useAuthStore((state) => state.busy);
   const storeError = useAuthStore((state) => state.error);
+  const sessionExpired = useAuthStore((state) => state.sessionExpired);
   const clearError = useAuthStore((state) => state.clearError);
 
   const [email, setEmail] = useState("");
@@ -112,6 +113,17 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
               {t("app.tagline")}
             </AppText>
           </View>
+
+          {sessionExpired ? (
+            <View className="rounded-xl border border-amber/40 bg-amber/10 px-3 py-2">
+              <AppText variant="heading" className="text-[13px] text-amber">
+                {t("auth.sign_in_again")}
+              </AppText>
+              <AppText variant="caption" className="text-amber">
+                {t("auth.session_expired_banner")}
+              </AppText>
+            </View>
+          ) : null}
 
           <Segmented
             value={mode}

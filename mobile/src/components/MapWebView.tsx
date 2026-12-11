@@ -64,7 +64,8 @@ const MAP_HTML = `<!DOCTYPE html>
         camps: [],
         beacons: [],
         hazards: [],
-        route: []
+        route: [],
+        routeMode: 'road'
       };
       var currentTheme = 'light';
       var mapReady = false;
@@ -134,7 +135,7 @@ const MAP_HTML = `<!DOCTYPE html>
         setSource('sanjivni-route', state.route && state.route.length > 1
           ? {
               type: 'Feature',
-              properties: {},
+              properties: { mode: state.routeMode === 'direct' ? 'direct' : 'road' },
               geometry: { type: 'LineString', coordinates: state.route }
             }
           : emptyCollection());
@@ -195,7 +196,20 @@ const MAP_HTML = `<!DOCTYPE html>
           id: 'sanjivni-route-line',
           type: 'line',
           source: 'sanjivni-route',
+          filter: ['!=', ['get', 'mode'], 'direct'],
           paint: { 'line-color': '#DC2626', 'line-width': 4, 'line-opacity': 0.9 }
+        });
+        ensureLayer({
+          id: 'sanjivni-route-direct',
+          type: 'line',
+          source: 'sanjivni-route',
+          filter: ['==', ['get', 'mode'], 'direct'],
+          paint: {
+            'line-color': '#DC2626',
+            'line-width': 3,
+            'line-dasharray': [2, 2],
+            'line-opacity': 0.9
+          }
         });
         ensureLayer({
           id: 'sanjivni-beacon-pulse',
@@ -357,6 +371,7 @@ export default function MapWebView({
   beacons = [],
   hazards = [],
   route,
+  routeMode = "road",
   onSelectFacility,
   onSelectCamp,
 }: MapCanvasProps) {
@@ -404,8 +419,9 @@ export default function MapWebView({
         lat: hazard.lat,
       })),
       route: route ?? [],
+      routeMode,
     }),
-    [theme, center.lng, center.lat, facilities, camps, beacons, hazards, route],
+    [theme, center.lng, center.lat, facilities, camps, beacons, hazards, route, routeMode],
   );
 
   const send = useCallback(() => {

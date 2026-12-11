@@ -3,17 +3,20 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Modal, Pressable, ScrollView, useColorScheme, View } from "react-native";
-import { MapPin, Phone, X } from "lucide-react-native";
+import { MapPin, Navigation, Phone, TriangleAlert, X } from "lucide-react-native";
 
 import { AppText } from "../components/AppText";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { ChipScroller } from "../components/ChipScroller";
 import MapCanvas from "../components/MapCanvas";
 import { Screen } from "../components/Screen";
 import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
-import { formatDistance, haversineM } from "../lib/geo";
+import { bearingDegrees, compassLabel, formatDistance, formatDuration, haversineM } from "../lib/geo";
+import { getRoute, type RouteResult } from "../lib/routes";
+import { submitCommunityReport, type CommunityReportType } from "../lib/reports";
 import { openDirectCall } from "../lib/sos";
 import { requireSupabase } from "../lib/supabase";
 import { resolveTheme } from "../lib/theme";
@@ -58,6 +61,15 @@ export default function ExploreScreen() {
   const [selectedCamp, setSelectedCamp] = useState<Camp | null>(null);
   const [searchText, setSearchText] = useState(query);
   const [reportTarget, setReportTarget] = useState<Facility | null>(null);
+  const [communityOpen, setCommunityOpen] = useState(false);
+  const [communityType, setCommunityType] = useState<CommunityReportType>("road_block");
+  const [communityNote, setCommunityNote] = useState("");
+  const [communityFacilityId, setCommunityFacilityId] = useState<string | null>(null);
+  const [communityBusy, setCommunityBusy] = useState(false);
+  const [routeInfo, setRouteInfo] = useState<RouteResult | null>(null);
+  const [routeCoords, setRouteCoords] = useState<Array<[number, number]> | undefined>();
+  const [routeMode, setRouteMode] = useState<"road" | "direct">("road");
+  const [routeLoading, setRouteLoading] = useState(false);
 
   useEffect(() => {
     hydrate();
@@ -69,6 +81,12 @@ export default function ExploreScreen() {
       void refreshLocation();
     }, [refreshLocation]),
   );
+
+  useEffect(() => {
+    setRouteInfo(null);
+    setRouteCoords(undefined);
+    setRouteMode("road");
+  }, [selectedFacility?.id, selectedCamp?.id]);
 
   const center = location ?? { lat: 26.7677, lng: 75.8504, source: "demo" as const };
 
@@ -111,8 +129,28 @@ export default function ExploreScreen() {
           distance_m: haversineM(center, { lat: camp.lat, lng: camp.lng }),
         }))
         .sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0)),
-    [camps, filter, typeFilter, center],
+    [camps, filter, typeFilter, center, searchText],
   );
+
+  const selectedTarget = selectedFacility ?? selectedCamp;
+  const selectedDistance = selectedTarget
+    ? haversineM(center, { lat: selectedTarget.lat, lng: selectedTarget.lng })
+    : null;
+
+  const clearSelection = () => {
+    setSelectedFacility(null);
+    setSelectedCamp(null);
+  };
+
+  const selectFacility = (facility: Facility) => {
+    setSelectedCamp(null);
+    setSelectedFacility(facility);
+  };
+
+  const selectCamp = (camp: Camp) => {
+    setSelectedFacility(null);
+    setSelectedCamp(camp);
+  };
 
   const syncNow = async () => {
     if (!online) {
@@ -125,7 +163,7 @@ export default function ExploreScreen() {
 
   const unitsAt = (level: 1 | 2 | 3) => adminUnits.filter((unit) => unit.level === level);
 
-  const submitReport = async (status: OperationalStatus, note: string) => {
+  const submitFacilityReport = async (status: OperationalStatus, note: string) => {
     if (!reportTarget || !profile) return;
     try {
       const client = requireSupabase();
@@ -146,9 +184,100 @@ export default function ExploreScreen() {
       setReportTarget(null);
       Alert.alert(t("reports.report_facility"), t("reports.thanks"));
     } catch (reportError) {
-      Alert.alert(t("errors.generic"), reportError instanceof Error ? reportError.message : t("errors.generic"));
+      Alert.alert(
+        t("errors.generic"),
+        reportError instanceof Error ? reportError.message : t("errors.generic"),
+      );
     }
   };
+
+  const openCommunityReport = (preferredFacility: Facility | null = selectedFacility) => {
+    setCommunityType(preferredFacility ? "closed_facility" : "road_block");
+    setCommunityFacilityId(preferredFacility?.id ?? visibleFacilities[0]?.id ?? null);
+    setCommunityNote("");
+    setCommunityOpen(true);
+  };
+
+  const submitCommunity = async () => {
+    const point = location ?? (await refreshLocation());
+    if (!point) {
+      Alert.alert(t("explore.report_hazard"), t("errors.no_gps"));
+      return;
+    }
+    if (communityType === "closed_facility" && !communityFacilityId) {
+      Alert.alert(t("explore.report_hazard"), t("explore.select_facility"));
+      return;
+    }
+    setCommunityBusy(true);
+    const result = await submitCommunityReport({
+      type: communityType,
+      lat: point.lat,
+      lng: point.lng,
+      note: communityNote,
+      facilityId: communityFacilityId,
+    }, online);
+    setCommunityBusy(false);
+
+    if (result.status === "error") {
+      Alert.alert(
+        t("explore.report_hazard"),
+        result.error === "facility_required"
+          ? t("explore.select_facility")
+          : t("errors.generic"),
+      );
+      return;
+    }
+
+    if (result.status === "sent" && communityType === "closed_facility" && communityFacilityId) {
+      useExploreStore.setState({
+        facilities: useExploreStore
+          .getState()
+          .facilities.map((facility) =>
+            facility.id === communityFacilityId
+              ? { ...facility, operational_status: "closed" }
+              : facility,
+          ),
+      });
+    }
+
+    setCommunityOpen(false);
+    Alert.alert(
+      t("explore.report_hazard"),
+      result.status === "queued" ? t("explore.report_queued") : t("explore.report_submitted"),
+    );
+  };
+
+  const requestRoute = async () => {
+    if (!selectedTarget) return;
+    const point = location ?? (await refreshLocation());
+    if (!point) {
+      Alert.alert(t("explore.get_route"), t("errors.no_gps"));
+      return;
+    }
+    setRouteLoading(true);
+    try {
+      const result = await getRoute(
+        { lat: point.lat, lng: point.lng },
+        { lat: selectedTarget.lat, lng: selectedTarget.lng },
+        online,
+        "driving",
+      );
+      setRouteInfo(result);
+      setRouteCoords(result.coordinates);
+      setRouteMode(result.mode);
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } finally {
+      setRouteLoading(false);
+    }
+  };
+
+  const routeLabel = routeInfo
+    ? routeInfo.mode === "direct"
+      ? t("explore.route_direct")
+      : routeInfo.cached
+        ? t("explore.route_cached")
+        : t("explore.route_live")
+    : null;
 
   return (
     <Screen>
@@ -163,7 +292,10 @@ export default function ExploreScreen() {
                   : `${facilities.length} ${t("explore.facilities")} · ${camps.length} ${t("explore.camps")}`}
               </AppText>
             </View>
-            <Badge tone={online ? "stable" : "low"} label={online ? t("common.online") : t("common.offline")} />
+            <Badge
+              tone={online ? "stable" : "low"}
+              label={online ? t("common.online") : t("common.offline")}
+            />
           </View>
           <TextField
             placeholder={t("explore.search_placeholder")}
@@ -173,20 +305,17 @@ export default function ExploreScreen() {
               void setQuery(value);
             }}
           />
-          <View className="flex-row items-center gap-2">
-            <Segmented
-              className="flex-1"
-              value={typeFilter}
-              onChange={setTypeFilter}
-              options={[
-                { value: "all", label: t("common.all") },
-                { value: "care", label: t("facilityTypes.hospital") },
-                { value: "pharmacy", label: t("facilityTypes.pharmacy") },
-                { value: "shelter", label: t("facilityTypes.shelter") },
-                { value: "camp", label: t("explore.camps") },
-              ]}
-            />
-          </View>
+          <ChipScroller
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: "all", label: t("common.all") },
+              { value: "care", label: t("facilityTypes.hospital") },
+              { value: "pharmacy", label: t("facilityTypes.pharmacy") },
+              { value: "shelter", label: t("facilityTypes.shelter") },
+              { value: "camp", label: t("explore.camps") },
+            ]}
+          />
           <View className="flex-row items-center justify-between">
             <Button
               compact
@@ -196,7 +325,9 @@ export default function ExploreScreen() {
               loading={syncing}
             />
             <AppText variant="caption">
-              {meta ? `${t("explore.last_sync")}: ${new Date(meta.fetched_at).toLocaleTimeString()}` : ""}
+              {meta
+                ? `${t("explore.last_sync")}: ${new Date(meta.fetched_at).toLocaleTimeString()}`
+                : ""}
             </AppText>
           </View>
           {adminUnits.length > 0 ? (
@@ -215,12 +346,20 @@ export default function ExploreScreen() {
                 return (
                   <View key={level} className="gap-1">
                     <AppText variant="caption">
-                      {level === 1 ? t("explore.province") : level === 2 ? t("explore.district") : t("explore.municipality")}
+                      {level === 1
+                        ? t("explore.province")
+                        : level === 2
+                          ? t("explore.district")
+                          : t("explore.municipality")}
                     </AppText>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5">
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerClassName="gap-1.5"
+                    >
                       <Pressable
                         onPress={() => setLevel(null)}
-                        className={`rounded-pill border px-3 py-1 ${
+                        className={`shrink-0 rounded-pill border px-3 py-1 ${
                           activePcode === null
                             ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
                             : "border-line dark:border-graphite"
@@ -228,6 +367,7 @@ export default function ExploreScreen() {
                       >
                         <AppText
                           variant="caption"
+                          numberOfLines={1}
                           className={activePcode === null ? "text-paper dark:text-obsidian" : ""}
                         >
                           {t("explore.all_areas")}
@@ -239,12 +379,15 @@ export default function ExploreScreen() {
                           <Pressable
                             key={unit.pcode}
                             onPress={() => setLevel(unit.pcode)}
-                            className={`rounded-pill border px-3 py-1 ${
-                              active ? "border-ink bg-ink dark:border-chalk dark:bg-chalk" : "border-line dark:border-graphite"
+                            className={`shrink-0 rounded-pill border px-3 py-1 ${
+                              active
+                                ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
+                                : "border-line dark:border-graphite"
                             }`}
                           >
                             <AppText
                               variant="caption"
+                              numberOfLines={1}
                               className={active ? "text-paper dark:text-obsidian" : ""}
                             >
                               {unit.name_en}
@@ -266,7 +409,7 @@ export default function ExploreScreen() {
         </View>
 
         <View className="px-4">
-          <Card className="gap-1 p-3">
+          <Card className="gap-2 p-3">
             <View className="flex-row items-center justify-between">
               <AppText variant="label">{t("explore.map_data")}</AppText>
               <Badge
@@ -277,6 +420,12 @@ export default function ExploreScreen() {
             <AppText variant="caption">
               {t("explore.map_cache_hint", { count: facilities.length + camps.length })}
             </AppText>
+            <Button
+              compact
+              variant="ghost"
+              title={t("explore.report_hazard")}
+              onPress={() => openCommunityReport()}
+            />
           </Card>
         </View>
 
@@ -287,84 +436,14 @@ export default function ExploreScreen() {
             facilities={visibleFacilities}
             camps={visibleCamps}
             height={300}
-            onSelectFacility={setSelectedFacility}
-            onSelectCamp={setSelectedCamp}
+            route={routeCoords}
+            routeMode={routeMode}
+            onSelectFacility={selectFacility}
+            onSelectCamp={selectCamp}
           />
         </View>
 
-        {selectedFacility || selectedCamp ? (
-          <View className="px-4">
-            <Card className="gap-2">
-              <View className="flex-row items-start justify-between gap-2">
-                <View className="flex-1 gap-1">
-                  <AppText variant="heading">
-                    {selectedFacility?.name_en ?? selectedCamp?.name}
-                  </AppText>
-                  {selectedFacility?.name_local ? (
-                    <AppText variant="caption">{selectedFacility.name_local}</AppText>
-                  ) : null}
-                  <View className="flex-row flex-wrap items-center gap-1.5">
-                    <Badge
-                      tone={selectedFacility?.operational_status ?? "stable"}
-                      label={t(
-                        `status.${selectedFacility?.operational_status ?? "active"}`,
-                      )}
-                    />
-                    <Badge
-                      tone="neutral"
-                      label={
-                        selectedFacility
-                          ? t(`facilityTypes.${selectedFacility.type}`)
-                          : t(`campKinds.${selectedCamp?.kind ?? "relief"}`)
-                      }
-                    />
-                    <AppText variant="caption">
-                      {formatDistance(
-                        haversineM(center, {
-                          lat: selectedFacility?.lat ?? selectedCamp?.lat ?? center.lat,
-                          lng: selectedFacility?.lng ?? selectedCamp?.lng ?? center.lng,
-                        }),
-                      )}
-                    </AppText>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    setSelectedFacility(null);
-                    setSelectedCamp(null);
-                  }}
-                >
-                  <X size={18} color="#71717A" />
-                </Pressable>
-              </View>
-              {selectedFacility?.address ? (
-                <AppText variant="caption">{selectedFacility.address}</AppText>
-              ) : null}
-              {selectedCamp ? (
-                <AppText variant="caption">
-                  {t("camp.sheltered")}: {selectedCamp.sheltered_count}
-                  {selectedCamp.capacity ? ` / ${selectedCamp.capacity}` : ""}
-                </AppText>
-              ) : null}
-              <View className="flex-row gap-2">
-                <Button
-                  className="flex-1"
-                  variant="ghost"
-                  title={t("explore.call")}
-                  onPress={() => openDirectCall(selectedFacility?.phone ?? selectedCamp?.contact_phone)}
-                />
-                {selectedFacility ? (
-                  <Button
-                    className="flex-1"
-                    variant="subtle"
-                    title={t("explore.facility_reports")}
-                    onPress={() => setReportTarget(selectedFacility)}
-                  />
-                ) : null}
-              </View>
-            </Card>
-          </View>
-        ) : null}
+        {routeInfo ? <RouteSummaryCard route={routeInfo} label={routeLabel ?? ""} /> : null}
 
         <View className="gap-2 px-4">
           <View className="flex-row items-center justify-between">
@@ -377,10 +456,10 @@ export default function ExploreScreen() {
           </View>
 
           {visibleCamps.map((camp) => (
-            <Pressable key={camp.id} onPress={() => setSelectedCamp(camp)}>
+            <Pressable key={camp.id} onPress={() => selectCamp(camp)}>
               <Card className="gap-1.5">
                 <View className="flex-row items-center justify-between">
-                  <AppText variant="heading" className="flex-1">
+                  <AppText variant="heading" className="flex-1" numberOfLines={1}>
                     {camp.name}
                   </AppText>
                   <AppText variant="caption">{formatDistance(camp.distance_m)}</AppText>
@@ -403,7 +482,7 @@ export default function ExploreScreen() {
                 </View>
                 <View className="flex-row items-center gap-1.5">
                   <MapPin size={12} color="#71717A" />
-                  <AppText variant="caption" className="flex-1">
+                  <AppText variant="caption" className="flex-1" numberOfLines={1}>
                     {camp.notes ?? `${camp.lat.toFixed(4)}, ${camp.lng.toFixed(4)}`}
                   </AppText>
                 </View>
@@ -412,16 +491,18 @@ export default function ExploreScreen() {
           ))}
 
           {visibleFacilities.map((facility) => (
-            <Pressable key={facility.id} onPress={() => setSelectedFacility(facility)}>
+            <Pressable key={facility.id} onPress={() => selectFacility(facility)}>
               <Card className="gap-1.5">
                 <View className="flex-row items-center justify-between">
-                  <AppText variant="heading" className="flex-1">
+                  <AppText variant="heading" className="flex-1" numberOfLines={1}>
                     {facility.name_en}
                   </AppText>
                   <AppText variant="caption">{formatDistance(facility.distance_m)}</AppText>
                 </View>
                 {facility.name_local ? (
-                  <AppText variant="caption">{facility.name_local}</AppText>
+                  <AppText variant="caption" numberOfLines={1}>
+                    {facility.name_local}
+                  </AppText>
                 ) : null}
                 <View className="flex-row flex-wrap items-center gap-1.5">
                   <Badge tone="neutral" label={t(`facilityTypes.${facility.type}`)} />
@@ -438,7 +519,7 @@ export default function ExploreScreen() {
                 </View>
                 <View className="flex-row items-center gap-1.5">
                   <Phone size={12} color="#71717A" />
-                  <AppText variant="caption" className="flex-1">
+                  <AppText variant="caption" className="flex-1" numberOfLines={1}>
                     {facility.phone ?? facility.address ?? t("common.unknown")}
                   </AppText>
                 </View>
@@ -453,13 +534,323 @@ export default function ExploreScreen() {
           ) : null}
         </View>
 
+        <FacilityDetailSheet
+          facility={selectedFacility}
+          camp={selectedCamp}
+          distance={selectedDistance}
+          route={routeInfo}
+          routeLabel={routeLabel}
+          routeLoading={routeLoading}
+          onRoute={() => void requestRoute()}
+          onClose={clearSelection}
+          onCall={() =>
+            openDirectCall(selectedFacility?.phone ?? selectedCamp?.contact_phone ?? null)
+          }
+          onReportFacility={() => {
+            if (!selectedFacility) return;
+            const target = selectedFacility;
+            clearSelection();
+            setReportTarget(target);
+          }}
+          onReportHazard={() => {
+            const facility = selectedFacility;
+            clearSelection();
+            openCommunityReport(facility);
+          }}
+        />
+
         <ReportFacilityModal
           facility={reportTarget}
           onClose={() => setReportTarget(null)}
-          onSubmit={submitReport}
+          onSubmit={submitFacilityReport}
+        />
+
+        <CommunityReportModal
+          visible={communityOpen}
+          type={communityType}
+          note={communityNote}
+          facilityId={communityFacilityId}
+          facilities={visibleFacilities}
+          busy={communityBusy}
+          onType={setCommunityType}
+          onNote={setCommunityNote}
+          onFacility={setCommunityFacilityId}
+          onClose={() => setCommunityOpen(false)}
+          onSubmit={() => void submitCommunity()}
         />
       </ScrollView>
     </Screen>
+  );
+}
+
+function RouteSummaryCard({ route, label }: { route: RouteResult; label: string }) {
+  const { t } = useTranslation();
+  return (
+    <View className="px-4">
+      <Card className="gap-1 p-3">
+        <View className="flex-row items-center justify-between">
+          <Badge tone={route.mode === "direct" ? "low" : "stable"} label={label} />
+          <AppText variant="caption">
+            {formatDistance(route.distance_m)}
+            {route.duration_s > 0
+              ? ` · ${Math.round(route.duration_s / 60)} ${t("common.min_short")}`
+              : ` · ${t("explore.bearing")} ${compassLabel(route.bearing ?? 0)} ${Math.round(
+                  route.bearing ?? 0,
+                )}°`}
+          </AppText>
+        </View>
+        <AppText variant="caption">
+          {route.mode === "direct" ? t("explore.route_direct") : t("explore.eta")}
+        </AppText>
+      </Card>
+    </View>
+  );
+}
+
+function FacilityDetailSheet({
+  facility,
+  camp,
+  distance,
+  route,
+  routeLabel,
+  routeLoading,
+  onRoute,
+  onClose,
+  onCall,
+  onReportFacility,
+  onReportHazard,
+}: {
+  facility: Facility | null;
+  camp: Camp | null;
+  distance: number | null;
+  route: RouteResult | null;
+  routeLabel: string | null;
+  routeLoading: boolean;
+  onRoute: () => void;
+  onClose: () => void;
+  onCall: () => void;
+  onReportFacility: () => void;
+  onReportHazard: () => void;
+}) {
+  const { t } = useTranslation();
+  const target = facility ?? camp;
+  if (!target) return null;
+  const boardEntries = camp ? Object.entries(camp.board ?? {}) : [];
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 justify-end bg-obsidian/60">
+        <View className="max-h-[80%] rounded-t-3xl bg-paper p-5 dark:bg-charcoal">
+          <ScrollView contentContainerClassName="gap-3" showsVerticalScrollIndicator={false}>
+            <View className="flex-row items-start justify-between gap-2">
+              <View className="flex-1 gap-1">
+                <AppText variant="title">{facility?.name_en ?? camp?.name}</AppText>
+                {facility?.name_local ? (
+                  <AppText variant="caption">{facility.name_local}</AppText>
+                ) : null}
+                <View className="flex-row flex-wrap items-center gap-1.5">
+                  <Badge
+                    tone={facility?.operational_status ?? "stable"}
+                    label={t(`status.${facility?.operational_status ?? "active"}`)}
+                  />
+                  <Badge
+                    tone="neutral"
+                    label={
+                      facility
+                        ? t(`facilityTypes.${facility.type}`)
+                        : t(`campKinds.${camp?.kind ?? "relief"}`)
+                    }
+                  />
+                  <AppText variant="caption">{formatDistance(distance)}</AppText>
+                </View>
+              </View>
+              <Pressable onPress={onClose} accessibilityLabel={t("common.close")}>
+                <X size={18} color="#71717A" />
+              </Pressable>
+            </View>
+
+            {facility?.address ? <AppText variant="caption">{facility.address}</AppText> : null}
+            {camp ? (
+              <AppText variant="caption">
+                {t("camp.sheltered")}: {camp.sheltered_count}
+                {camp.capacity ? ` / ${camp.capacity}` : ""}
+              </AppText>
+            ) : null}
+
+            {camp ? (
+              <View className="gap-1.5">
+                <AppText variant="label">{t("explore.camp_needs")}</AppText>
+                {boardEntries.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-1.5">
+                    {boardEntries.map(([pillar, entry]) => (
+                      <Badge
+                        key={pillar}
+                        tone={entry?.status ?? "stable"}
+                        label={`${t(`pillar.${pillar}`)}: ${
+                          entry?.hours_left !== null && entry?.hours_left !== undefined
+                            ? formatDuration(entry.hours_left)
+                            : t(`status.${entry?.status ?? "stable"}`)
+                        }`}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <AppText variant="caption">{t("explore.no_camp_needs")}</AppText>
+                )}
+              </View>
+            ) : null}
+
+            {route ? (
+              <View className="gap-1 rounded-xl border border-line p-3 dark:border-graphite">
+                <View className="flex-row items-center justify-between">
+                  <Badge tone={route.mode === "direct" ? "low" : "stable"} label={routeLabel ?? ""} />
+                  <AppText variant="caption">
+                    {formatDistance(route.distance_m)}
+                    {route.duration_s > 0
+                      ? ` · ${Math.round(route.duration_s / 60)} ${t("common.min_short")}`
+                      : ` · ${t("explore.bearing")} ${compassLabel(route.bearing ?? 0)} ${Math.round(
+                          route.bearing ?? 0,
+                        )}°`}
+                  </AppText>
+                </View>
+              </View>
+            ) : null}
+
+            <View className="flex-row gap-2">
+              <Button
+                className="flex-1"
+                title={t("explore.get_route")}
+                loading={routeLoading}
+                onPress={onRoute}
+              />
+              <Button className="flex-1" variant="ghost" title={t("explore.call")} onPress={onCall} />
+            </View>
+            <View className="flex-row gap-2">
+              {facility ? (
+                <Button
+                  className="flex-1"
+                  variant="subtle"
+                  title={t("explore.facility_reports")}
+                  onPress={onReportFacility}
+                />
+              ) : null}
+              <Button
+                className="flex-1"
+                variant="subtle"
+                title={t("explore.report_hazard")}
+                onPress={onReportHazard}
+              />
+            </View>
+            <View className="flex-row items-center gap-1">
+              <Navigation size={12} color="#71717A" />
+              <AppText variant="caption">
+                {t("explore.route_distance")} · {formatDistance(distance)}
+              </AppText>
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function CommunityReportModal({
+  visible,
+  type,
+  note,
+  facilityId,
+  facilities,
+  busy,
+  onType,
+  onNote,
+  onFacility,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  type: CommunityReportType;
+  note: string;
+  facilityId: string | null;
+  facilities: Facility[];
+  busy: boolean;
+  onType: (type: CommunityReportType) => void;
+  onNote: (note: string) => void;
+  onFacility: (id: string | null) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 justify-end bg-obsidian/60">
+        <View className="max-h-[85%] rounded-t-3xl bg-paper p-5 dark:bg-charcoal">
+          <ScrollView contentContainerClassName="gap-3" showsVerticalScrollIndicator={false}>
+            <View className="flex-row items-center gap-2">
+              <TriangleAlert size={18} color="#D97706" />
+              <AppText variant="title">{t("explore.report_hazard")}</AppText>
+            </View>
+            <AppText variant="label">{t("explore.report_type")}</AppText>
+            <ChipScroller
+              value={type}
+              onChange={onType}
+              options={[
+                { value: "road_block", label: t("explore.report_road_block") },
+                { value: "landslide", label: t("explore.report_landslide") },
+                { value: "closed_facility", label: t("explore.report_closed_facility") },
+              ]}
+            />
+            {type === "closed_facility" ? (
+              <View className="gap-1.5">
+                <AppText variant="label">{t("explore.facility_reports")}</AppText>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5">
+                  {facilities.slice(0, 20).map((facility) => {
+                    const active = facilityId === facility.id;
+                    return (
+                      <Pressable
+                        key={facility.id}
+                        onPress={() => onFacility(facility.id)}
+                        className={`shrink-0 rounded-pill border px-3 py-1 ${
+                          active
+                            ? "border-ink bg-ink dark:border-chalk dark:bg-chalk"
+                            : "border-line dark:border-graphite"
+                        }`}
+                      >
+                        <AppText
+                          variant="caption"
+                          numberOfLines={1}
+                          className={active ? "text-paper dark:text-obsidian" : ""}
+                        >
+                          {facility.name_en}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                {facilities.length === 0 ? (
+                  <AppText variant="caption">{t("explore.no_results")}</AppText>
+                ) : null}
+              </View>
+            ) : null}
+            <TextField
+              label={t("explore.report_note")}
+              value={note}
+              onChangeText={onNote}
+              multiline
+              placeholder={t("explore.report_note")}
+            />
+            <View className="flex-row gap-2">
+              <Button className="flex-1" variant="ghost" title={t("common.cancel")} onPress={onClose} />
+              <Button
+                className="flex-1"
+                title={t("tactical.submit_report")}
+                loading={busy}
+                onPress={onSubmit}
+              />
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

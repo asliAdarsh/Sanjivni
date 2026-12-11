@@ -58,6 +58,7 @@ export default function TabsLayout() {
           name="explore"
           options={{
             title: t("nav.explore"),
+            headerRight: () => null,
             tabBarIcon: ({ color }) => <MapIcon size={20} color={color} />,
           }}
         />
@@ -88,6 +89,7 @@ export default function TabsLayout() {
           name="profile"
           options={{
             title: t("nav.profile"),
+            headerRight: () => null,
             tabBarIcon: ({ color }) => <UserRound size={20} color={color} />,
           }}
         />

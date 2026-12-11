@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { syncRegionAt } from "../lib/region";
+import { flushReportQueue } from "../lib/reports";
 import { haversineM } from "../lib/geo";
 import { useExploreStore } from "../store/useExploreStore";
 import { useNetworkStore } from "../store/useNetworkStore";
@@ -20,7 +21,11 @@ export function useNetworkFlush(): void {
   useEffect(() => {
     if (!online) return;
     void flush();
-    const interval = setInterval(() => void flush(), 30_000);
+    void flushReportQueue();
+    const interval = setInterval(() => {
+      void flush();
+      void flushReportQueue();
+    }, 30_000);
     return () => clearInterval(interval);
   }, [online, flush]);
 }

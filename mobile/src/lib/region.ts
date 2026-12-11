@@ -8,6 +8,7 @@ import {
   searchCachedFacilities,
 } from "./database";
 import { API_URL, isApiConfigured, requireSupabase } from "./supabase";
+import { useAuthStore } from "../store/useAuthStore";
 import type { AdminContext, AdminUnit, Camp, Facility, RegionSyncResponse } from "../types";
 
 export interface RegionHydration {
@@ -59,8 +60,16 @@ async function syncViaSupabase(
     }),
     client.rpc("admin_context", { p_lat: lat, p_lng: lng }),
   ]);
-  if (geojsonResult.error) throw geojsonResult.error;
-  if (adminResult.error) throw adminResult.error;
+  const syncError = geojsonResult.error ?? adminResult.error;
+  if (syncError) {
+    const code = "code" in syncError ? String(syncError.code ?? "") : "";
+    const message = "message" in syncError ? String(syncError.message ?? "") : "";
+    if (code === "PGRST301" || code === "401" || /jwt|session.*expired|invalid.*token/i.test(message)) {
+      await useAuthStore.getState().expireSession();
+      throw new Error("auth.session_expired");
+    }
+    throw syncError;
+  }
 
   const rows = (adminResult.data ?? []) as Array<Record<string, string | null>>;
   const row = rows[0] ?? null;
