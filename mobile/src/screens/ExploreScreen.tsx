@@ -15,7 +15,12 @@ import { Screen } from "../components/Screen";
 import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
 import { bearingDegrees, compassLabel, formatDistance, formatDuration, haversineM } from "../lib/geo";
-import { getRoute, type RouteResult } from "../lib/routes";
+import {
+  cachedRouteCount,
+  getRoute,
+  precacheRoutes,
+  type RouteResult,
+} from "../lib/routing";
 import { submitCommunityReport, type CommunityReportType } from "../lib/reports";
 import { openDirectCall } from "../lib/sos";
 import { requireSupabase, supabase } from "../lib/supabase";
@@ -76,6 +81,8 @@ export default function ExploreScreen() {
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeTargetLabel, setRouteTargetLabel] = useState("");
   const [routeTargetId, setRouteTargetId] = useState<string | null>(null);
+  const [cachedRoutes, setCachedRoutes] = useState(0);
+  const [precacheBusy, setPrecacheBusy] = useState(false);
   const lastCampSync = useRef(0);
   const campRefreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const handledCampRoute = useRef<string | null>(null);
@@ -95,6 +102,7 @@ export default function ExploreScreen() {
         lastCampSync.current = Date.now();
         void syncCamps(point.lat, point.lng);
       }
+      void cachedRouteCount().then(setCachedRoutes);
     }, [refreshLocation, syncCamps]),
   );
 
@@ -224,8 +232,29 @@ export default function ExploreScreen() {
       Alert.alert(t("explore.sync"), t("errors.network"));
       return;
     }
-    await sync(center.lat, center.lng, true);
+    const result = await sync(center.lat, center.lng, true);
+    if (!result) return;
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    const state = useExploreStore.getState();
+    const destinations = [
+      ...state.facilities.map((facility) => ({
+        id: facility.id,
+        lat: facility.lat,
+        lng: facility.lng,
+      })),
+      ...state.camps
+        .filter((camp) => camp.status === "active")
+        .map((camp) => ({ id: camp.id, lat: camp.lat, lng: camp.lng })),
+    ];
+    setPrecacheBusy(true);
+    void precacheRoutes(center, destinations, {
+      onProgress: (count) => setCachedRoutes(count),
+    })
+      .then(async () => {
+        setCachedRoutes(await cachedRouteCount());
+      })
+      .finally(() => setPrecacheBusy(false));
   };
 
   const submitFacilityReport = async (status: OperationalStatus, note: string) => {
@@ -322,16 +351,13 @@ export default function ExploreScreen() {
     }
     setRouteLoading(true);
     try {
-      const result = await getRoute(
-        { lat: point.lat, lng: point.lng },
-        { lat: target.lat, lng: target.lng },
+      const result = await getRoute({
+        from: { lat: point.lat, lng: point.lng },
+        to: { lat: target.lat, lng: target.lng },
         online,
-        "driving",
-      );
-      if (!result) {
-        Alert.alert(t("explore.get_route"), t("explore.offline_route_missing"));
-        return;
-      }
+        destinationId: target.id,
+        profile: "driving",
+      });
       setRouteInfo(result);
       setRouteCoords(result.coordinates);
       setRouteMode(result.mode);
@@ -422,6 +448,14 @@ export default function ExploreScreen() {
               {meta
                 ? `${t("explore.last_sync")}: ${new Date(meta.fetched_at).toLocaleTimeString()}`
                 : ""}
+            </AppText>
+          </View>
+          <View className="flex-row items-center gap-1.5">
+            <Navigation size={12} color="#71717A" />
+            <AppText variant="caption">
+              {precacheBusy
+                ? t("explore.routes_caching")
+                : t("explore.routes_cached", { count: cachedRoutes })}
             </AppText>
           </View>
           {error ? (

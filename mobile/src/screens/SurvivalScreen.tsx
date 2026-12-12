@@ -68,7 +68,7 @@ export default function SurvivalScreen() {
     useCallback(() => {
       void refreshTimer();
       void fetchMyActiveSos().then(setActiveSos);
-      refreshQueue();
+      void refreshQueue();
     }, [refreshTimer, refreshQueue]),
   );
 
@@ -141,8 +141,8 @@ export default function SurvivalScreen() {
         Alert.alert(t("sos.title"), t("sos.beacon_sent"));
         setActiveSos(await fetchMyActiveSos());
       } else if (result.status === "queued") {
+        await refreshQueue();
         Alert.alert(t("sos.queued"), t("sos.queued_hint"));
-        refreshQueue();
       } else {
         Alert.alert(t("sos.title"), result.error ?? t("errors.generic"));
       }

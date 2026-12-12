@@ -139,7 +139,8 @@
     "clear_route": "Clear route",
     "no_phone": "No phone number is listed for this place.",
     "locate_me": "Locate me",
-    "offline_route_missing": "No OSRM route is saved for this place. Go online once and open Get Route to cache it."
+    "routes_cached": "{{count}} routes cached within 5 km",
+    "routes_caching": "Caching routes within 5 km…"
   },
   "survival": {
     "title": "Survival",

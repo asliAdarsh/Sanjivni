@@ -7,7 +7,8 @@ import { useEffect } from "react";
 import { GlobalSOSAlert } from "../../src/components/GlobalSOSAlert";
 import { SanjivniLogo } from "../../src/components/SanjivniLogo";
 import { useDeadmanWatcher } from "../../src/hooks/useDeadmanWatcher";
-import { useAutoRegionSync, useNetworkFlush } from "../../src/hooks/useAutoSync";
+import { useAutoRegionSync } from "../../src/hooks/useAutoSync";
+import { useOfflineSync } from "../../src/hooks/useOfflineSync";
 import { useRealtimeSOS } from "../../src/hooks/useRealtimeSOS";
 import { useAuthStore, isStaffRole } from "../../src/store/useAuthStore";
 import { useExploreStore } from "../../src/store/useExploreStore";
@@ -24,7 +25,7 @@ export default function TabsLayout() {
   const dark = colorScheme === "dark";
 
   useDeadmanWatcher();
-  useNetworkFlush();
+  useOfflineSync();
   useAutoRegionSync(location);
   useRealtimeSOS(location, staff);
 

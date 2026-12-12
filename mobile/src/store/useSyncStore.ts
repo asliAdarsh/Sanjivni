@@ -1,14 +1,14 @@
 import { create } from "zustand";
 
-import { queueCount } from "../lib/database";
 import { flushSosQueue } from "../lib/sos";
+import { queuedSosCount } from "../lib/sosQueue";
 import { useNetworkStore } from "./useNetworkStore";
 
 interface SyncState {
   queued: number;
   flushing: boolean;
   lastFlushAt: string | null;
-  refreshQueue: () => void;
+  refreshQueue: () => Promise<void>;
   flush: () => Promise<number>;
 }
 
@@ -16,9 +16,9 @@ export const useSyncStore = create<SyncState>((set) => ({
   queued: 0,
   flushing: false,
   lastFlushAt: null,
-  refreshQueue: () => {
+  refreshQueue: async () => {
     try {
-      set({ queued: queueCount() });
+      set({ queued: await queuedSosCount() });
     } catch {
       set({ queued: 0 });
     }
@@ -36,7 +36,7 @@ export const useSyncStore = create<SyncState>((set) => ({
       if (result.sent > 0) await useNetworkStore.getState().refresh();
       return result.sent;
     } catch {
-      set({ flushing: false, queued: queueCount() });
+      set({ flushing: false, queued: await queuedSosCount() });
       return 0;
     }
   },

@@ -41,6 +41,8 @@
     "react-dom": "19.3.1",
     "react-i18next": "^18.0.3",
     "react-native": "0.88.2",
+    "react-native-ble-advertise": "2.0.5",
+    "react-native-ble-manager": "14.1.0",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-qrcode-svg": "^6.3.59",
     "react-native-reanimated": "4.7.1",
