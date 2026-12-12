@@ -65,3 +65,17 @@ export function formatDuration(hours: number | null | undefined): string {
   if (hours < 48) return `${hours.toFixed(hours < 10 ? 1 : 0)} h`;
   return `${(hours / 24).toFixed(1)} d`;
 }
+/** Initial great-circle bearing from `a` to `b`, degrees clockwise from north. */
+export function bearingDegrees(a: LatLng, b: LatLng): number {
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+
+export function compassLabel(degrees: number): string {
+  const points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return points[Math.round(((degrees % 360) + 360) % 360 / 45) % 8];
+}

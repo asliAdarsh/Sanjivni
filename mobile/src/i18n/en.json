@@ -64,7 +64,9 @@
     "rescuer_hint": "Rescuers see live SOS beacons and camp needs.",
     "camp_admin_hint": "Camp admins edit facilities and the 5-pillar board in their pcode.",
     "planner_hint": "Planners see medical deserts and export data.",
-    "confirm_email": "Check your email to confirm the account, then sign in."
+    "confirm_email": "Check your email to confirm the account, then sign in.",
+    "session_expired_banner": "Your session expired. Sign in again to sync camps and SOS.",
+    "sign_in_again": "Sign in again"
   },
   "roles": {
     "civilian": "Civilian / Hiker",
@@ -107,9 +109,37 @@
     "filters": "Filters",
     "basecamp_zone": "Shelter zone",
     "distance": "Distance",
-    "explore.preview_mode": "Expo Go preview",
-    "explore.preview_hint": "Locations plotted from cached data. Vector map tiles and offline packs need a development build.",
-    "explore.offline_unavailable": "Offline tiles require a development build."
+    "preview_mode": "Expo Go preview",
+    "preview_hint": "Locations plotted from cached data. Vector map tiles and offline packs need a development build.",
+    "offline_unavailable": "Offline tiles require a development build.",
+    "map_data": "Map data",
+    "live_stream": "OpenFreeMap live",
+    "map_cache_hint": "Markers come from the on-device SQLite cache ({{count}} rows). Basemap tiles stream from OpenFreeMap; Expo Go cannot store tile packs offline.",
+    "map_fallback": "Map unavailable — cached coordinates",
+    "report_hazard": "Report closure / hazard",
+    "report_type": "Report type",
+    "report_road_block": "Road blocked",
+    "report_landslide": "Landslide",
+    "report_closed_facility": "Facility closed",
+    "report_note": "Details",
+    "report_submitted": "Report submitted. Thank you.",
+    "report_queued": "Offline — report queued and will sync.",
+    "select_facility": "Select a facility first.",
+    "get_route": "Get route",
+    "route_cached": "Cached route",
+    "route_direct": "Direct bearing (offline)",
+    "route_distance": "Distance",
+    "eta": "ETA",
+    "bearing": "Bearing",
+    "route_failed": "Route unavailable.",
+    "camp_needs": "Live camp needs",
+    "no_camp_needs": "No camp board reported yet.",
+    "route_live": "Live OSRM",
+    "services": "Services",
+    "clear_route": "Clear route",
+    "no_phone": "No phone number is listed for this place.",
+    "locate_me": "Locate me",
+    "offline_route_missing": "No OSRM route is saved for this place. Go online once and open Get Route to cache it."
   },
   "survival": {
     "title": "Survival",
@@ -142,7 +172,8 @@
     "warm_gear_no": "Not packed",
     "people": "People in your group",
     "planning": "Planning",
-    "compute": "Recalculate"
+    "compute": "Recalculate",
+    "battery_auto": "Battery % is updated automatically from this device."
   },
   "deadman": {
     "title": "Safety timer",
@@ -258,12 +289,15 @@
     "open_board": "Open 5-pillar board",
     "unit": "Unit",
     "per_person_day": "Per person / day",
-    "camp.find_volunteers": "Find volunteers",
-    "camp.no_volunteers": "No opted-in volunteers match this skill nearby.",
-    "camp.skill_any": "Any skill",
-    "camp.assigned_shift": "Volunteer checked in.",
-    "camp.route_result": "Route",
-    "camp.supply_risk": "Supply risk ranking"
+    "find_volunteers": "Find volunteers",
+    "no_volunteers": "No opted-in volunteers match this skill nearby.",
+    "skill_any": "Any skill",
+    "assigned_shift": "Volunteer checked in.",
+    "route_result": "Route",
+    "supply_risk": "Supply risk ranking",
+    "details": "Camp details",
+    "save_details": "Save details",
+    "sheltered_hint": "Enter sheltered people above so food, water and medicine time-to-zero can be calculated."
   },
   "pillar": {
     "food": "Food",
@@ -340,7 +374,14 @@
     "phone_hint": "Visible to rescue teams during an SOS.",
     "account": "Account",
     "location": "Location",
-    "preferences": "Preferences"
+    "preferences": "Preferences",
+    "scan_volunteer": "Scan volunteer QR",
+    "scan_volunteer_hint": "Scan an opted-in volunteer badge to verify identity, skills and availability.",
+    "scan_again": "Scan another badge",
+    "verified_volunteer": "Opted in",
+    "volunteer_verified": "Volunteer verified",
+    "not_available": "Not available",
+    "check_in": "Verify and check in"
   },
   "skills": {
     "first_aid": "First aid",
@@ -358,7 +399,11 @@
     "pharmacy": "Pharmacy",
     "health_post": "Health post",
     "assembly_point": "Assembly point",
-    "shelter": "Shelter"
+    "shelter": "Shelter",
+    "police_station": "Police station",
+    "bus_station": "Bus station",
+    "train_station": "Train station",
+    "fire_station": "Fire station"
   },
   "campKinds": {
     "relief": "Relief camp",

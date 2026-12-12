@@ -2,13 +2,12 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { ShieldPlus } from "lucide-react-native";
 
 import { AppText } from "../components/AppText";
+import { SanjivniLogo } from "../components/SanjivniLogo";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
-import { HeaderToggles } from "../components/HeaderToggles";
 import { Segmented } from "../components/Segmented";
 import { TextField } from "../components/TextField";
 import { translateError } from "../lib/i18nError";
@@ -32,6 +31,7 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
   const signUp = useAuthStore((state) => state.signUp);
   const busy = useAuthStore((state) => state.busy);
   const storeError = useAuthStore((state) => state.error);
+  const sessionExpired = useAuthStore((state) => state.sessionExpired);
   const clearError = useAuthStore((state) => state.clearError);
 
   const [email, setEmail] = useState("");
@@ -92,9 +92,7 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
 
   return (
     <View className="flex-1 bg-paper dark:bg-obsidian">
-      <View className="flex-row justify-end pt-12 pr-4">
-        <HeaderToggles />
-      </View>
+      <View className="h-10" />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -104,14 +102,23 @@ export default function AuthScreen({ mode }: { mode: Mode }) {
           keyboardShouldPersistTaps="handled"
         >
           <View className="gap-2">
-            <View className="h-10 w-10 items-center justify-center rounded-xl bg-crimson">
-              <ShieldPlus size={22} color="#FFFFFF" />
-            </View>
+            <SanjivniLogo size={60} showText={false} />
             <AppText variant="display">{t("app.name")}</AppText>
             <AppText variant="body" className="text-muted dark:text-chalk/60">
               {t("app.tagline")}
             </AppText>
           </View>
+
+          {sessionExpired ? (
+            <View className="rounded-xl border border-amber/40 bg-amber/10 px-3 py-2">
+              <AppText variant="heading" className="text-[13px] text-amber">
+                {t("auth.sign_in_again")}
+              </AppText>
+              <AppText variant="caption" className="text-amber">
+                {t("auth.session_expired_banner")}
+              </AppText>
+            </View>
+          ) : null}
 
           <Segmented
             value={mode}

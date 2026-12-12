@@ -6,7 +6,11 @@ export type FacilityType =
   | "pharmacy"
   | "health_post"
   | "assembly_point"
-  | "shelter";
+  | "shelter"
+  | "police_station"
+  | "bus_station"
+  | "train_station"
+  | "fire_station";
 export type OperationalStatus = "open" | "closed" | "unknown";
 export type Pillar = "food" | "water" | "medicine" | "blankets" | "volunteers";
 export type PillarStatus = "critical" | "low" | "stable";

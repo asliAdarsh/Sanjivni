@@ -18,7 +18,7 @@ export function useRealtimeSOS(origin: LatLng | null, enabled = true): void {
     const fetchOne = async (id: string) => {
       const { data } = await client
         .from("sos_beacons")
-        .select("*, profiles(full_name, phone, emergency_contact)")
+        .select("*, profiles!sos_beacons_profile_id_fkey(full_name, phone, emergency_contact)")
         .eq("id", id)
         .maybeSingle();
       if (!data) return;

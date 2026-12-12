@@ -12,7 +12,8 @@ create extension if not exists pg_trgm with schema extensions;
 -- ---------------------------------------------------------------------------
 create type public.user_role as enum ('civilian', 'rescuer', 'camp_admin', 'planner');
 create type public.facility_type as enum (
-  'hospital', 'clinic', 'doctors', 'pharmacy', 'health_post', 'assembly_point', 'shelter'
+  'hospital', 'clinic', 'doctors', 'pharmacy', 'health_post', 'assembly_point', 'shelter',
+  'police_station', 'bus_station', 'train_station', 'fire_station'
 );
 create type public.operational_status as enum ('open', 'closed', 'unknown');
 create type public.camp_kind as enum ('relief', 'medical', 'temporary', 'basecamp');
@@ -947,7 +948,8 @@ begin
     x.name_en,
     x.name_local,
     (case
-       when x.type in ('hospital','clinic','doctors','pharmacy','health_post','assembly_point','shelter')
+       when x.type in ('hospital','clinic','doctors','pharmacy','health_post','assembly_point','shelter',
+                       'police_station','bus_station','train_station','fire_station')
          then x.type::public.facility_type
        else 'clinic'::public.facility_type
      end),

@@ -1,8 +1,9 @@
 import * as Location from "expo-location";
+import { useMemo } from "react";
 import { create } from "zustand";
 
 import type { LatLng } from "../types";
-import { effectiveDemoLocation } from "./useSettingsStore";
+import { useSettingsStore } from "./useSettingsStore";
 
 interface LocationState {
   position: LatLng | null;
@@ -15,6 +16,7 @@ interface LocationState {
 }
 
 let watcher: Location.LocationSubscription | null = null;
+let refreshInFlight: Promise<LatLng | null> | null = null;
 
 export const useLocationStore = create<LocationState>((set, get) => ({
   position: null,
@@ -47,8 +49,8 @@ export const useLocationStore = create<LocationState>((set, get) => ({
       watcher = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
-          distanceInterval: 25,
-          timeInterval: 30_000,
+          distanceInterval: 10,
+          timeInterval: 5_000,
         },
         (update) => {
           set({
@@ -64,6 +66,8 @@ export const useLocationStore = create<LocationState>((set, get) => ({
   },
 
   refreshOnce: async () => {
+    if (refreshInFlight) return refreshInFlight;
+    refreshInFlight = (async () => {
     try {
       const permission = await Location.getForegroundPermissionsAsync();
       if (permission.status !== "granted") {
@@ -75,11 +79,26 @@ export const useLocationStore = create<LocationState>((set, get) => ({
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const position = { lat: current.coords.latitude, lng: current.coords.longitude };
-      set({ position, accuracy: current.coords.accuracy ?? null, permission: "granted", error: null });
+      const accuracy = current.coords.accuracy ?? null;
+      const existing = get().position;
+      const changed =
+        !existing ||
+        Math.abs(existing.lat - position.lat) > 0.000001 ||
+        Math.abs(existing.lng - position.lng) > 0.000001 ||
+        get().accuracy !== accuracy;
+      if (changed || get().permission !== "granted" || get().error !== null) {
+        set({ position, accuracy, permission: "granted", error: null });
+      }
       return position;
     } catch {
       set({ error: "errors.no_gps" });
       return null;
+    }
+    })();
+    try {
+      return await refreshInFlight;
+    } finally {
+      refreshInFlight = null;
     }
   },
 }));
@@ -87,14 +106,23 @@ export const useLocationStore = create<LocationState>((set, get) => ({
 /** Demo override wins when Presentation Mode is on. */
 export function useEffectiveLocation(): (LatLng & { source: "demo" | "live" }) | null {
   const position = useLocationStore((state) => state.position);
-  const demo = effectiveDemoLocation();
-  if (demo) return { ...demo, source: "demo" };
-  return position ? { ...position, source: "live" } : null;
+  const demoMode = useSettingsStore((state) => state.demoMode);
+  const demoLat = useSettingsStore((state) => state.demoLat);
+  const demoLng = useSettingsStore((state) => state.demoLng);
+
+  return useMemo(() => {
+    if (demoMode && demoLat !== null && demoLng !== null) {
+      return { lat: demoLat, lng: demoLng, source: "demo" as const };
+    }
+    return position ? { lat: position.lat, lng: position.lng, source: "live" as const } : null;
+  }, [position?.lat, position?.lng, demoMode, demoLat, demoLng]);
 }
 
 export function currentEffectiveLocation(): (LatLng & { source: "demo" | "live" }) | null {
-  const demo = effectiveDemoLocation();
-  if (demo) return { ...demo, source: "demo" };
+  const settings = useSettingsStore.getState();
+  if (settings.demoMode && settings.demoLat !== null && settings.demoLng !== null) {
+    return { lat: settings.demoLat, lng: settings.demoLng, source: "demo" };
+  }
   const position = useLocationStore.getState().position;
-  return position ? { ...position, source: "live" } : null;
+  return position ? { lat: position.lat, lng: position.lng, source: "live" } : null;
 }

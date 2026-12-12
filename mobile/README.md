@@ -1,69 +1,58 @@
 # Sanjivni mobile
 
-Expo SDK 54 development build (React Native 0.81, New Architecture).
+Expo SDK 58 · React Native 0.88 · Expo Go compatible.
 
 ## Commands
 
 ```bash
 npm install
 cp .env.example .env
-npx tsc --noEmit                    # type check
-npx expo export --platform android  # bundle check
-npx expo start --dev-client         # after a development build is installed
+npm run start           # expo start --go (scan with Expo Go SDK 58)
+npm run typecheck       # tsc --noEmit
+npm run export:android  # Metro bundle check
+npm run android         # optional local native build (expo run:android)
 ```
 
-### Expo Go preview (SDK 54 only)
+## Expo Go support
 
-The UI can run in Expo Go, with a reduced map:
+Everything needed for the demo runs in the standard **Expo Go (SDK 58)** app:
 
-- Install **Expo Go for SDK 54** (your SDK 58 build refuses SDK 54):
-  <https://expo.dev/go?sdkVersion=54&platform=android&device=true>
-- Start with `npm run start:go` (or `npx expo start --go`).
-- MapLibre is replaced by a coordinate plot built from cached facilities/camps/beacons. Offline
-  tile packs, background GPS and shelter geofencing are disabled; the button explains this.
-- Everything else works: auth, SQLite cache, survival tracker, SOS queue, realtime dispatch,
-  camera QR, exports, theme/language. Siren falls back to haptics if `expo-av` is unavailable.
+- Auth, SQLite cache, region sync, survival tracker, SOS queue and realtime dispatch.
+- Camera QR scanning, exports, theme and language switching.
+- Interactive map: `react-native-webview` hosts MapLibre GL JS (4.7.1) with OpenFreeMap
+  `positron` (light) and `dark` styles. Facilities, camps, pulsing SOS beacons, hazards, the
+  route line and the user marker are injected from React Native via `injectJavaScript`; taps
+  come back through `onMessage`/`postMessage`.
+- If the WebView cannot load MapLibre/tiles (offline), a coordinate plot of the SQLite cache is
+  shown with a retry button.
 
-### Full development build
+Expo Go limits: background location and geofencing do not run. The app skips
+`startLocationUpdatesAsync`/geofencing in that sandbox; foreground step/unlock check-ins still
+work. Basemap tiles require internet, but every facility/camp/SOS row is cached in SQLite.
 
-MapLibre, background location and reliable audio need native code. Build a development client once:
+## Map data flow
 
-- Cloud (no Android SDK needed):
-  ```bash
-  npx eas-cli login
-  npx eas-cli build --profile development --platform android
-  # install the APK from the build link, then: npx expo start --dev-client
-  ```
-- Local: install Android Studio + JDK 17, set `ANDROID_HOME`, then `npx expo run:android`.
-  `npx expo prebuild` writes `android/` with the MapLibre/expo-av plugins.
+1. `syncRegionAt` writes GeoJSON into `expo-sqlite` and returns the same features.
+2. `ExploreScreen`/`TacticalScreen` pass `MapCanvas` props from the cache/store.
+3. `MapWebView` serialises a compact payload and injects it into the page.
+4. MapLibre sources update without reloading the WebView; theme changes call `map.setStyle`.
+5. Map clicks post `{type:'select',kind,id}` back; React Native opens the facility/camp sheet.
 
-If `npx expo start` says "Using Expo Go", press `s` to switch to the development build or start
-with `--dev-client`. The Expo Go preview renders the same screens with the fallback map.
+MapLibre GL JS and the OpenFreeMap styles are fetched from CDN inside the WebView, so no custom
+native C++ modules are needed. OSRM rescue lines are drawn from the `route` prop.
 
 ## Structure
 
 ```
 app/                 Expo Router routes (auth + role-gated tabs)
 src/screens/         Auth, Explore, Survival, CampDashboard, Tactical, Profile
-src/components/      Minimalist UI primitives + MapCanvas + SOS modal
-src/lib/             supabase, sqlite cache, region sync, offline packs, SOS, dead-man,
-                     background tasks, export, geo/burn-rate maths
-src/store/           zustand: auth, settings, location, network, explore, camp, tactical,
-                     survival, dead-man, sync queue, offline map
-src/i18n/            i18next init + complete en/hi dictionaries (355 keys each)
-src/hooks/           passive dead-man watcher, realtime SOS, auto sync, rolling tiles
+src/components/      UI primitives, MapCanvas -> MapWebView, SOS modal
+src/lib/             supabase, sqlite cache, region sync, SOS, dead-man, export, geo maths
+src/store/           auth, settings, location, network, explore, camp, tactical,
+                     survival, dead-man and sync queue
+src/i18n/            i18next init + complete en/hi dictionaries
+src/hooks/           passive dead-man watcher, realtime SOS, auto sync
 ```
-
-## Behaviour worth knowing
-
-- `EXPO_PUBLIC_API_URL` is the FastAPI/Edge region sync. If empty or unreachable, the client falls
-  back to the PostGIS `region_geojson` RPC so a Supabase-only deploy still shows cached facilities.
-- Tabs `camp` and `tactical` are hidden for civilians; the screens also guard on role.
-- Presentation mode overrides GPS everywhere (map, distances, SOS, dead-man).
-- The offline map registry is LRU-capped at 150 MB; automatic downloads happen on the first fix and
-  every ~8 km.
-- `useDeadmanWatcher` runs in the tabs layout; task definitions are imported from the root layout so
-  background location/geofence callbacks are registered before the first render.
 
 ## Environment
 
@@ -71,4 +60,7 @@ src/hooks/           passive dead-man watcher, realtime SOS, auto sync, rolling 
 | --- | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | yes | publishable key |
-| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL. Use `http://10.0.2.2:7860` on an Android emulator or `http://<PC-LAN-IP>:7860` on a phone — never `127.0.0.1`, which is the device itself. Run uvicorn with `--host 0.0.0.0`. |
+| `EXPO_PUBLIC_API_URL` | optional | FastAPI / Edge region sync base URL. Loopback values are automatically rewritten to the Metro host on port 7860 during Expo development; use uvicorn `--host 0.0.0.0`. Set an explicit URL for a deployed backend. |
+
+`EXPO_PUBLIC_API_URL` may be empty: the client then reads `region_geojson` from Supabase PostGIS
+directly, but the first population still needs the backend/edge sync or seeded data.

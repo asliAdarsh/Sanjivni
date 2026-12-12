@@ -1,13 +1,22 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
-import { Stack, useRouter, useSegments } from "expo-router";
+import "react-native-gesture-handler";
+
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  useRouter,
+  useSegments,
+} from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme, useColorScheme } from "nativewind";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import "../src/global.css";
 import "../src/lib/backgroundTasks";
 import { AppText } from "../src/components/AppText";
+import { ensureDatabaseReady } from "../src/lib/database";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useNetworkStore } from "../src/store/useNetworkStore";
 import { useSettingsStore } from "../src/store/useSettingsStore";
@@ -21,6 +30,7 @@ export default function RootLayout() {
   const segments = useSegments();
   const router = useRouter();
   const dark = activeScheme === "dark";
+  const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
     colorScheme.set(theme);
@@ -29,14 +39,15 @@ export default function RootLayout() {
   useEffect(() => {
     void hydrate();
     void useNetworkStore.getState().start();
+    void ensureDatabaseReady().finally(() => setDbReady(true));
   }, [hydrate]);
 
   useEffect(() => {
-    if (initializing) return;
+    if (initializing || !dbReady) return;
     const inAuthGroup = segments[0] === "(auth)";
     if (!session && !inAuthGroup) router.replace("/(auth)/login");
     else if (session && inAuthGroup) router.replace("/(tabs)/explore");
-  }, [session, initializing, segments, router]);
+  }, [session, initializing, dbReady, segments, router]);
 
   const navigationTheme = {
     ...(dark ? DarkTheme : DefaultTheme),
@@ -51,7 +62,7 @@ export default function RootLayout() {
     },
   };
 
-  if (initializing) {
+  if (initializing || !dbReady) {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-paper dark:bg-obsidian">
         <ActivityIndicator color="#DC2626" />

@@ -1,9 +1,13 @@
 import { create } from "zustand";
 
-import { adminUnitsFromContext } from "../lib/deadman";
-import { getAdminUnits } from "../lib/database";
-import { fetchAdminUnitsFromServer, loadCachedRegion, searchFacilities, syncRegionAt } from "../lib/region";
-import type { AdminUnit, Camp, Facility, RegionMeta, RegionSyncResponse } from "../types";
+import { cacheCamps } from "../lib/database";
+import {
+  fetchNearbyCamps,
+  loadCachedRegion,
+  searchFacilities,
+  syncRegionAt,
+} from "../lib/region";
+import type { Camp, Facility, RegionMeta, RegionSyncResponse } from "../types";
 
 export interface AdminFilter {
   adm1: string | null;
@@ -14,7 +18,6 @@ export interface AdminFilter {
 interface ExploreState {
   facilities: Facility[];
   camps: Camp[];
-  adminUnits: AdminUnit[];
   meta: RegionMeta | null;
   searchResults: Facility[] | null;
   filter: AdminFilter;
@@ -24,6 +27,7 @@ interface ExploreState {
   error: string | null;
   hydrate: () => void;
   sync: (lat: number, lng: number, force: boolean) => Promise<RegionSyncResponse | null>;
+  syncCamps: (lat: number, lng: number) => Promise<void>;
   setFilter: (patch: Partial<AdminFilter>) => void;
   setQuery: (query: string) => Promise<void>;
   clearError: () => void;
@@ -32,7 +36,6 @@ interface ExploreState {
 export const useExploreStore = create<ExploreState>((set, get) => ({
   facilities: [],
   camps: [],
-  adminUnits: [],
   meta: null,
   searchResults: null,
   filter: { adm1: null, adm2: null, adm3: null },
@@ -46,7 +49,6 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
     set({
       facilities: cached.facilities,
       camps: cached.camps,
-      adminUnits: getAdminUnits(),
       loaded: true,
     });
   },
@@ -62,11 +64,7 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         error: null,
       });
       get().hydrate();
-      const hierarchy = adminUnitsFromContext(result.meta.admin);
-      const allUnits = await fetchAdminUnitsFromServer();
-      const merged = new Map(allUnits.map((unit) => [unit.pcode, unit]));
-      for (const unit of hierarchy) merged.set(unit.pcode, unit);
-      set({ adminUnits: [...merged.values()].sort((a, b) => a.level - b.level) });
+      await get().syncCamps(lat, lng);
       return result;
     } catch (error) {
       set({
@@ -74,6 +72,16 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         error: error instanceof Error ? error.message : "errors.sync_failed",
       });
       return null;
+    }
+  },
+
+  syncCamps: async (lat, lng) => {
+    try {
+      const camps = await fetchNearbyCamps(lat, lng);
+      if (camps.length > 0) cacheCamps(camps);
+      set({ camps });
+    } catch {
+      // Keep the cached camp list when the RPC is unavailable.
     }
   },
 

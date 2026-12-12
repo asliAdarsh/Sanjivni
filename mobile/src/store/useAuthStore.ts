@@ -23,16 +23,19 @@ interface AuthState {
   initializing: boolean;
   busy: boolean;
   error: string | null;
+  sessionExpired: boolean;
   hydrate: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<boolean>;
   signUp: (input: SignUpInput) => Promise<{ ok: boolean; needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (patch: Partial<Profile>) => Promise<boolean>;
+  expireSession: () => Promise<void>;
   clearError: () => void;
 }
 
 let subscription: { unsubscribe: () => void } | null = null;
+let suppressExpiryUntil = 0;
 let fetchingProfile = false;
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
@@ -64,6 +67,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initializing: true,
   busy: false,
   error: null,
+  sessionExpired: false,
 
   hydrate: async () => {
     if (!isSupabaseConfigured || !supabase) {
@@ -82,14 +86,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ initializing: false });
 
     if (!subscription) {
-      subscription = supabase.auth.onAuthStateChange((_event, next) => {
-        set({ session: next, user: next?.user ?? null });
-        if (next?.user && !fetchingProfile) {
+      subscription = supabase.auth.onAuthStateChange((event, next) => {
+        if (event === "SIGNED_OUT" || !next) {
+          const wasExpired = get().sessionExpired;
+          set({
+            session: null,
+            user: null,
+            profile: null,
+            sessionExpired: wasExpired || (event === "SIGNED_OUT" && Date.now() > suppressExpiryUntil),
+          });
+          return;
+        }
+        set({ session: next, user: next.user, sessionExpired: false });
+        if (!fetchingProfile) {
           void fetchProfile(next.user.id).then((profile) => {
             if (profile) set({ profile });
           });
         }
-        if (!next) set({ profile: null });
       }).data.subscription;
     }
   },
@@ -110,7 +123,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return false;
       }
       const profile = data.user ? await fetchProfile(data.user.id) : null;
-      set({ session: data.session, user: data.user, profile, busy: false });
+      set({ session: data.session, user: data.user, profile, busy: false, sessionExpired: false });
       return true;
     } catch {
       set({ error: "errors.generic", busy: false });
@@ -145,7 +158,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       if (data.session) {
         const profile = data.user ? await fetchProfile(data.user.id) : null;
-        set({ session: data.session, user: data.user, profile, busy: false });
+        set({ session: data.session, user: data.user, profile, busy: false, sessionExpired: false });
         return { ok: true, needsConfirmation: false };
       }
       set({ busy: false });
@@ -157,8 +170,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    if (supabase) await supabase.auth.signOut();
-    set({ session: null, user: null, profile: null, error: null });
+    suppressExpiryUntil = Date.now() + 5_000;
+    set({ session: null, user: null, profile: null, error: null, sessionExpired: false });
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Local state is already cleared.
+      }
+    }
+  },
+
+  expireSession: async () => {
+    set({
+      session: null,
+      user: null,
+      profile: null,
+      error: "auth.session_expired",
+      sessionExpired: true,
+    });
+    if (supabase) {
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        // Offline: the local session is already cleared and the guard redirects.
+      }
+    }
   },
 
   refreshProfile: async () => {

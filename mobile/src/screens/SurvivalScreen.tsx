@@ -11,11 +11,14 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { ScreenScroll, SectionTitle } from "../components/Screen";
+import { ChipScroller } from "../components/ChipScroller";
 import { Segmented } from "../components/Segmented";
 import { SOSButton } from "../components/SOSButton";
 import { TextField } from "../components/TextField";
 import { ToggleRow } from "../components/ToggleRow";
 import { formatDuration } from "../lib/geo";
+import { translateError } from "../lib/i18nError";
+import { useBatteryLevel } from "../hooks/useBatteryLevel";
 import { openEmergencyDialer, fetchMyActiveSos, cancelMySos, submitSos } from "../lib/sos";
 import { useDeadmanStore } from "../store/useDeadmanStore";
 import { useEffectiveLocation, useLocationStore } from "../store/useLocationStore";
@@ -30,12 +33,14 @@ const SOS_KINDS: SosKind[] = ["medical", "trapped", "lost", "supply", "other"];
 export default function SurvivalScreen() {
   const { t } = useTranslation();
   const location = useEffectiveLocation();
+  const batteryLevel = useBatteryLevel();
   const refreshLocation = useLocationStore((state) => state.refreshOnce);
   const supplies = useSurvivalStore();
   const profile = useAuthStore((state) => state.profile);
   const online = useNetworkStore((state) => state.online);
   const timer = useDeadmanStore((state) => state.timer);
   const busy = useDeadmanStore((state) => state.busy);
+  const deadmanError = useDeadmanStore((state) => state.error);
   const arm = useDeadmanStore((state) => state.arm);
   const checkIn = useDeadmanStore((state) => state.checkIn);
   const disarm = useDeadmanStore((state) => state.disarm);
@@ -86,6 +91,18 @@ export default function SurvivalScreen() {
     supplies.people,
     supplies.warm_gear,
   ]);
+
+  useEffect(() => {
+    if (batteryLevel === null) return;
+    setForm((current) =>
+      current.battery === String(batteryLevel)
+        ? current
+        : { ...current, battery: String(batteryLevel) },
+    );
+    if (supplies.battery_pct !== batteryLevel) {
+      supplies.update({ battery_pct: batteryLevel });
+    }
+  }, [batteryLevel, supplies]);
 
   const saveSupplies = () => {
     supplies.update({
@@ -248,6 +265,7 @@ export default function SurvivalScreen() {
           value={warmGear}
           onChange={setWarmGear}
         />
+        <AppText variant="caption">{t("survival.battery_auto")}</AppText>
         <Button title={t("survival.save")} onPress={saveSupplies} />
       </Card>
 
@@ -296,18 +314,47 @@ export default function SurvivalScreen() {
           <View className="gap-2">
             <Button
               title={t("deadman.check_in")}
-              onPress={() => void checkIn("manual").then((ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")))}
+              onPress={() =>
+                void checkIn("manual").then(
+                  (ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")),
+                )
+              }
               loading={busy}
             />
-            <Button variant="ghost" title={t("deadman.disarm")} onPress={() => void disarm()} />
+            <Button
+              variant="ghost"
+              title={t("deadman.disarm")}
+              onPress={() =>
+                void disarm().then(() => {
+                  if (useDeadmanStore.getState().error) {
+                    Alert.alert(t("deadman.disarm"), t("errors.generic"));
+                  }
+                })
+              }
+              loading={busy}
+            />
           </View>
         ) : (
           <Button
             title={t("deadman.arm")}
-            onPress={() => void arm(intervalMinutes, 15).then((ok) => ok && Alert.alert(t("deadman.title"), t("deadman.checkin_success")))}
+            onPress={() =>
+              void arm(intervalMinutes, 15).then((ok) => {
+                Alert.alert(
+                  t("deadman.title"),
+                  ok ? t("deadman.checkin_success") : t("errors.generic"),
+                );
+              })
+            }
             loading={busy}
           />
         )}
+        {deadmanError ? (
+          <Badge
+            tone="critical"
+            label={translateError(t, deadmanError) ?? t("errors.generic")}
+            className="self-start"
+          />
+        ) : null}
 
         <View className="gap-1 rounded-xl bg-ash p-3 dark:bg-obsidian">
           <AppText variant="label">{t("deadman.escalation")}</AppText>
@@ -325,7 +372,7 @@ export default function SurvivalScreen() {
         <SOSButton onPress={() => void sendSos()} loading={sending} />
         <View className="w-full gap-1.5">
           <AppText variant="label">{t("sos.kind")}</AppText>
-          <Segmented
+          <ChipScroller
             value={sosKind}
             onChange={setSosKind}
             options={SOS_KINDS.map((kind) => ({ value: kind, label: t(`sosKind.${kind}`) }))}

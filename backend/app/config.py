@@ -1,3 +1,5 @@
+import base64
+import json
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,8 +38,28 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
     @property
+    def supabase_key_is_server(self) -> bool:
+        """True for sb_secret_* or a legacy JWT with role=service_role."""
+        key = self.supabase_service_role_key.strip()
+        if not key:
+            return False
+        if key.startswith("sb_secret_"):
+            return True
+        if key.startswith("sb_publishable_"):
+            return False
+        try:
+            payload = key.split(".")[1]
+            payload += "=" * (-len(payload) % 4)
+            claims = json.loads(base64.urlsafe_b64decode(payload))
+            return claims.get("role") == "service_role"
+        except (IndexError, ValueError, json.JSONDecodeError):
+            return False
+
+    @property
     def supabase_configured(self) -> bool:
-        return bool(self.supabase_url and self.supabase_service_role_key)
+        return bool(
+            self.supabase_url and self.supabase_service_role_key and self.supabase_key_is_server
+        )
 
 
 @lru_cache

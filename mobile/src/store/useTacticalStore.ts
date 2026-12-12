@@ -44,7 +44,7 @@ export const useTacticalStore = create<TacticalState>((set, get) => ({
       const [beaconsResult, blocksResult] = await Promise.all([
         client
           .from("sos_beacons")
-          .select("*, profiles(full_name, phone, emergency_contact)")
+          .select("*, profiles!sos_beacons_profile_id_fkey(full_name, phone, emergency_contact)")
           .in("status", ["active", "acknowledged"])
           .order("created_at", { ascending: false }),
         client.from("road_blocks").select("*").eq("active", true).order("created_at", { ascending: false }),

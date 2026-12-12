@@ -2,7 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Modal, Pressable, useColorScheme, View } from "react-native";
-import { Lock, Radio, Route, Siren, Volume2, VolumeX } from "lucide-react-native";
+import { Lock, Radio, Route, Siren, Volume2, VolumeX, X } from "lucide-react-native";
 
 import { AppText } from "../components/AppText";
 import { Badge } from "../components/Badge";
@@ -58,12 +58,8 @@ export default function TacticalScreen() {
     useCallback(() => {
       if (staff) void load(location);
       void refreshLocation();
-    }, [staff, load, location, refreshLocation]),
+    }, [staff, load, location?.lat, location?.lng, refreshLocation]),
   );
-
-  useEffect(() => {
-    if (staff) void load(location);
-  }, [location?.lat, location?.lng, staff, load]);
 
   if (!staff) {
     return (
@@ -178,12 +174,29 @@ export default function TacticalScreen() {
 
       {routeInfo ? (
         <Card className="gap-1">
-          <AppText variant="heading">
-            {formatDistance(routeInfo.distance_m)} · {Math.round(routeInfo.duration_s / 60)} {t("common.min_short")}
-          </AppText>
-          <AppText variant="caption">
-            {routeInfo.detour_used ? `${t("tactical.route")} · ${t("common.refresh")}` : t("tactical.route")}
-          </AppText>
+          <View className="flex-row items-start justify-between gap-2">
+            <View className="flex-1 gap-1">
+              <AppText variant="heading">
+                {formatDistance(routeInfo.distance_m)} ·{" "}
+                {Math.round(routeInfo.duration_s / 60)} {t("common.min_short")}
+              </AppText>
+              <AppText variant="caption">
+                {routeInfo.detour_used
+                  ? `${t("tactical.route")} · ${t("common.refresh")}`
+                  : t("tactical.route")}
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityLabel={t("explore.clear_route")}
+              onPress={() => {
+                setRouteCoords(undefined);
+                setRouteInfo(null);
+              }}
+              className="p-1"
+            >
+              <X size={16} color="#71717A" />
+            </Pressable>
+          </View>
         </Card>
       ) : null}
 
@@ -222,7 +235,11 @@ export default function TacticalScreen() {
                 compact
                 variant="danger"
                 title={t("tactical.call")}
-                onPress={() => openDirectCall(beacon.profiles?.phone ?? null)}
+                onPress={() => {
+                  if (!openDirectCall(beacon.profiles?.phone ?? null)) {
+                    Alert.alert(t("tactical.call"), t("explore.no_phone"));
+                  }
+                }}
               />
               <Button
                 compact
