@@ -1,6 +1,7 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 
+import { unregisterPushToken } from "../lib/pushNotifications";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import type { Profile, Skill, UserRole } from "../types";
 import { useSettingsStore } from "./useSettingsStore";
@@ -170,6 +171,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    await unregisterPushToken();
     suppressExpiryUntil = Date.now() + 5_000;
     set({ session: null, user: null, profile: null, error: null, sessionExpired: false });
     if (supabase) {
@@ -182,6 +184,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   expireSession: async () => {
+    await unregisterPushToken();
     set({
       session: null,
       user: null,

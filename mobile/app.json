@@ -68,7 +68,17 @@
           "cameraPermission": "Sanjivni scans volunteer QR badges for camp check-in."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "color": "#DC2626",
+          "defaultChannel": "sos",
+          "sounds": [
+            "./assets/siren.wav"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,

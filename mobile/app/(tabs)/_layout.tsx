@@ -9,6 +9,7 @@ import { SanjivniLogo } from "../../src/components/SanjivniLogo";
 import { useDeadmanWatcher } from "../../src/hooks/useDeadmanWatcher";
 import { useAutoRegionSync } from "../../src/hooks/useAutoSync";
 import { useOfflineSync } from "../../src/hooks/useOfflineSync";
+import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useRealtimeSOS } from "../../src/hooks/useRealtimeSOS";
 import { useAuthStore, isStaffRole } from "../../src/store/useAuthStore";
 import { useExploreStore } from "../../src/store/useExploreStore";
@@ -26,6 +27,7 @@ export default function TabsLayout() {
 
   useDeadmanWatcher();
   useOfflineSync();
+  usePushNotifications();
   useAutoRegionSync(location);
   useRealtimeSOS(location, staff);
 
