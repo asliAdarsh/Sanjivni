@@ -6,7 +6,7 @@
       "android": { "buildType": "apk" },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://nxqaudbzunybnulmxyvu.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_dbgfK72k99dQKt5aoosGjA_2E0Pg...",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_dbgfK72k99dQKt5aoosGjA_2E0PgZVJ",
         "EXPO_PUBLIC_API_URL": "https://sanjivni-api-r0iq.onrender.com"
       }
     }
