@@ -5,11 +5,11 @@ import type { AdminUnit, Camp, CampKind, Facility, PillarRow } from "../types";
 
 export interface StockDraft {
   pillar: PillarRow["pillar"];
-  quantity: number;
+  quantity: string;
   unit: string;
-  per_person_daily: number | null;
-  available_volunteers: number;
-  required_volunteers: number;
+  per_person_daily: string;
+  available_volunteers: string;
+  required_volunteers: string;
 }
 
 export interface CampDetailsPatch {
@@ -148,15 +148,20 @@ export const useCampStore = create<CampState>((set, get) => ({
     set({ saving: true, error: null });
     try {
       const client = requireSupabase();
-      const rows = drafts.map((draft) => ({
-        camp_id: campId,
-        pillar: draft.pillar,
-        quantity: draft.quantity,
-        unit: draft.unit,
-        per_person_daily: draft.per_person_daily,
-        available_volunteers: draft.available_volunteers,
-        required_volunteers: draft.required_volunteers,
-      }));
+      const numeric = (value: string) => Number(value.replace(",", "."));
+      const rows = drafts.map((draft) => {
+        const perPerson = draft.per_person_daily.trim();
+        const quantity = numeric(draft.quantity);
+        return {
+          camp_id: campId,
+          pillar: draft.pillar,
+          quantity: Number.isFinite(quantity) ? Math.max(0, quantity) : 0,
+          unit: draft.unit,
+          per_person_daily: perPerson === "" ? null : Math.max(0, numeric(perPerson) || 0),
+          available_volunteers: Math.max(0, Math.round(Number(draft.available_volunteers) || 0)),
+          required_volunteers: Math.max(0, Math.round(Number(draft.required_volunteers) || 0)),
+        };
+      });
       const { error: stockError } = await client
         .from("camp_stock")
         .upsert(rows, { onConflict: "camp_id,pillar" });

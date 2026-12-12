@@ -101,11 +101,14 @@ export default function CampDashboardScreen() {
         const row = board.find((item) => item.pillar === pillar);
         return {
           pillar,
-          quantity: row?.quantity ?? 0,
+          quantity: String(row?.quantity ?? 0),
           unit: row?.unit ?? DEFAULT_UNITS[pillar],
-          per_person_daily: row?.per_person_daily ?? null,
-          available_volunteers: row?.available_volunteers ?? 0,
-          required_volunteers: row?.required_volunteers ?? 0,
+          per_person_daily:
+            row?.per_person_daily === null || row?.per_person_daily === undefined
+              ? ""
+              : String(row.per_person_daily),
+          available_volunteers: String(row?.available_volunteers ?? 0),
+          required_volunteers: String(row?.required_volunteers ?? 0),
         };
       }),
     );
@@ -498,9 +501,9 @@ export default function CampDashboardScreen() {
                       <TextField
                         className="flex-1"
                         label={t("camp.available")}
-                        value={String(draft.available_volunteers)}
+                        value={draft.available_volunteers}
                         onChangeText={(value) =>
-                          updateDraft(draft.pillar, { available_volunteers: Number(value) || 0 })
+                          updateDraft(draft.pillar, { available_volunteers: value })
                         }
                         keyboardType="number-pad"
                         editable={canManage}
@@ -508,9 +511,9 @@ export default function CampDashboardScreen() {
                       <TextField
                         className="flex-1"
                         label={t("camp.required")}
-                        value={String(draft.required_volunteers)}
+                        value={draft.required_volunteers}
                         onChangeText={(value) =>
-                          updateDraft(draft.pillar, { required_volunteers: Number(value) || 0 })
+                          updateDraft(draft.pillar, { required_volunteers: value })
                         }
                         keyboardType="number-pad"
                         editable={canManage}
@@ -521,19 +524,17 @@ export default function CampDashboardScreen() {
                       <TextField
                         className="flex-1"
                         label={t("camp.stock")}
-                        value={String(draft.quantity)}
-                        onChangeText={(value) => updateDraft(draft.pillar, { quantity: Number(value) || 0 })}
+                        value={draft.quantity}
+                        onChangeText={(value) => updateDraft(draft.pillar, { quantity: value })}
                         keyboardType="decimal-pad"
                         editable={canManage}
                       />
                       <TextField
                         className="flex-1"
                         label={t("camp.per_person_day")}
-                        value={draft.per_person_daily === null ? "" : String(draft.per_person_daily)}
+                        value={draft.per_person_daily}
                         onChangeText={(value) =>
-                          updateDraft(draft.pillar, {
-                            per_person_daily: value.trim() === "" ? null : Number(value) || 0,
-                          })
+                          updateDraft(draft.pillar, { per_person_daily: value })
                         }
                         keyboardType="decimal-pad"
                         editable={canManage}
@@ -543,6 +544,12 @@ export default function CampDashboardScreen() {
                 </Card>
               ))}
             </View>
+          ) : null}
+
+          {selectedCamp.sheltered_count <= 0 ? (
+            <AppText variant="caption" className="text-amber">
+              {t("camp.sheltered_hint")}
+            </AppText>
           ) : null}
 
           <PillarGrid
@@ -733,8 +740,11 @@ export default function CampDashboardScreen() {
       </View>
 
       <Modal visible={createOpen} transparent animationType="slide" onRequestClose={() => setCreateOpen(false)}>
-        <View className="flex-1 justify-end bg-obsidian/60">
-          <ScrollView contentContainerClassName="gap-3 rounded-t-3xl bg-paper p-5 pb-10 dark:bg-charcoal">
+        <View className="flex-1 justify-end bg-obsidian/60 px-4 pb-4">
+          <ScrollView
+            className="max-h-[90%] overflow-hidden rounded-3xl"
+            contentContainerClassName="gap-3 bg-paper p-5 pb-6 dark:bg-charcoal"
+          >
             <View className="flex-row items-center gap-2">
               <Tent size={18} color="#059669" />
               <AppText variant="title">{t("camp.create_camp")}</AppText>

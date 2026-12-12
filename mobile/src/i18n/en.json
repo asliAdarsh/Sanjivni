@@ -296,7 +296,8 @@
     "route_result": "Route",
     "supply_risk": "Supply risk ranking",
     "details": "Camp details",
-    "save_details": "Save details"
+    "save_details": "Save details",
+    "sheltered_hint": "Enter sheltered people above so food, water and medicine time-to-zero can be calculated."
   },
   "pillar": {
     "food": "Food",
